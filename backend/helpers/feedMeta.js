@@ -1,6 +1,7 @@
 import { ArchivedLink } from '../models/archivedLink.model.js';
 import { Book } from '../models/book.model.js';
 import { Entity } from '../models/entity.model.js';
+import { PressEntry } from '../models/entry.model.js';
 import { FeedEntry, FeedEntryMicro } from '../models/feed/feedEntry.model.js';
 import { Thread } from '../models/thread.model.js';
 import { ENTITY_SUMMARY_FIELDS } from './entities.js';
@@ -121,6 +122,39 @@ export async function drewOnLinks(ids) {
   return new Map(entries.map((entry) => [idOf(entry), neighbour(entry)]));
 }
 
+/**
+ * Press that drew on these posts and issues of yours, newest first, by feed entry id. Each is the
+ * press entry's title, work, publisher and href, and a label: its outlet, or its title without one.
+ * @param {Object[]} feedEntries
+ * @returns {Promise<Map<string, Object[]>>}
+ */
+async function citingPressFor(feedEntries) {
+  const ids = feedEntries.filter(Boolean).map(idOf);
+  const press = ids.length
+    ? await PressEntry.find(
+        { drewOn: { $in: ids } },
+        'title work publisher href date drewOn',
+      )
+        .sort({ date: -1 })
+        .lean()
+    : [];
+  const byEntry = new Map();
+  for (const piece of press) {
+    const key = idOf(piece.drewOn);
+    if (!byEntry.has(key)) {
+      byEntry.set(key, []);
+    }
+    byEntry.get(key).push({
+      title: piece.title,
+      work: piece.work || null,
+      publisher: piece.publisher || null,
+      href: piece.href || null,
+      label: piece.work || piece.publisher || piece.title,
+    });
+  }
+  return byEntry;
+}
+
 // The permalink of a post, as archived.
 const permalinkOf = (entry) => {
   const slug = entry.micro?.slug || (entry.post && entry.slug);
@@ -129,12 +163,14 @@ const permalinkOf = (entry) => {
 
 /**
  * Attach `feedMeta` to each entry: { threads, previous, next, laterIssues, about, archived,
- * previousInSeries }.
+ * previousInSeries, drewOn, citedBy }.
  *  - threads: titled threads, each { title, slug, position, total }
  *  - previous/next/laterIssues: from the entry's first thread (titled or not), by date
  *  - about: [{ name, html }], html being the name linked to its page (or website)
  *  - archived: { [url]: archiveUrl } for a post's permalink, a press piece's or an article's link
  *  - previousInSeries: for a book, the one before it in its series
+ *  - drewOn: for a press piece, { label, href } of the post or issue of yours it cited
+ *  - citedBy: for a post or issue of yours, the press that drew on it (citingPressFor)
  * @param {Object[]} entries Hydrated feed entries, or micro entries on their own
  */
 export async function attachFeedMeta(entries) {
@@ -154,29 +190,37 @@ export async function attachFeedMeta(entries) {
     ...new Set(entries.map((entry) => entry.book?.series).filter(Boolean)),
   ];
 
-  const [threads, members, entities, archivedLinks, seriesBooks, drewOnById] =
-    await Promise.all([
-      threadIds.length
-        ? Thread.find({ _id: { $in: threadIds } }, 'title slug').lean()
-        : [],
-      threadIds.length ? threadMembers(threadIds) : new Map(),
-      aboutIds.length
-        ? Entity.find({ _id: { $in: aboutIds } }, ENTITY_SUMMARY_FIELDS).lean()
-        : [],
-      urls.length
-        ? ArchivedLink.find(
-            { url: { $in: urls }, status: 'ok' },
-            'url archiveUrl',
-          ).lean()
-        : [],
-      series.length
-        ? Book.find(
-            { series: { $in: series } },
-            'title series seriesNumber',
-          ).lean()
-        : [],
-      drewOnLinks(entries.map((entry) => entry.press?.drewOn)),
-    ]);
+  const [
+    threads,
+    members,
+    entities,
+    archivedLinks,
+    seriesBooks,
+    drewOnById,
+    citingPress,
+  ] = await Promise.all([
+    threadIds.length
+      ? Thread.find({ _id: { $in: threadIds } }, 'title slug').lean()
+      : [],
+    threadIds.length ? threadMembers(threadIds) : new Map(),
+    aboutIds.length
+      ? Entity.find({ _id: { $in: aboutIds } }, ENTITY_SUMMARY_FIELDS).lean()
+      : [],
+    urls.length
+      ? ArchivedLink.find(
+          { url: { $in: urls }, status: 'ok' },
+          'url archiveUrl',
+        ).lean()
+      : [],
+    series.length
+      ? Book.find(
+          { series: { $in: series } },
+          'title series seriesNumber',
+        ).lean()
+      : [],
+    drewOnLinks(entries.map((entry) => entry.press?.drewOn)),
+    citingPressFor(feedEntries),
+  ]);
   const threadsById = new Map(threads.map((t) => [idOf(t), t]));
   const entitiesById = new Map(entities.map((e) => [idOf(e), e]));
   const archived = Object.fromEntries(
@@ -237,6 +281,7 @@ export async function attachFeedMeta(entries) {
     meta.drewOn = entry.press?.drewOn
       ? drewOnById.get(idOf(entry.press.drewOn)) || null
       : null;
+    meta.citedBy = feedEntry ? citingPress.get(idOf(feedEntry)) || [] : [];
     entry.feedMeta = meta;
   });
   return entries;

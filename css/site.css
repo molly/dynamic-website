@@ -1559,6 +1559,36 @@ mark {
   font-weight: 600;
 }
 
+/* "Cited by": press that drew on a post or issue, by outlet, under a dashed rule */
+.entry-cited {
+  margin: 0.9rem 0 0;
+  padding-top: 0.7rem;
+  border-top: 1px dashed var(--chip-border);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.entry-cited-head {
+  margin-right: 0.35rem;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.entry-cited-piece {
+  color: var(--text);
+  font-style: italic;
+  text-decoration-color: var(--link-underline);
+}
+
+a.entry-cited-piece:hover {
+  text-decoration-color: var(--accent);
+}
+
 /* On a phone the image goes above */
 @media (max-width: 34rem) {
   .entry-cn {

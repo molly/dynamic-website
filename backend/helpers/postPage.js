@@ -1,6 +1,5 @@
 import { DateTime } from 'luxon';
 import { relatedUrls } from '../../api/micro.js';
-import { PressEntry } from '../models/entry.model.js';
 import { FeedEntry, FeedEntryMicro } from '../models/feed/feedEntry.model.js';
 import { Thread } from '../models/thread.model.js';
 import {
@@ -163,14 +162,9 @@ export async function loadPostPage(micro) {
     ]),
   ];
   const permalink = `${SITE}/micro/entry/${micro.slug}`;
-  const [archived, threads, citedBy, newer, older] = await Promise.all([
+  const [archived, threads, newer, older] = await Promise.all([
     loadArchives([...links, permalink]),
     feedEntry ? threadBoxes(feedEntry) : [],
-    feedEntry
-      ? PressEntry.find({ drewOn: feedEntry._id }, 'title work href')
-          .sort({ date: -1 })
-          .lean()
-      : [],
     neighbour(feedEntry || micro, 'newer'),
     neighbour(feedEntry || micro, 'older'),
   ]);
@@ -192,7 +186,8 @@ export async function loadPostPage(micro) {
   };
   return {
     threads,
-    citedBy,
+    // Press that drew on the post (attachFeedMeta)
+    citedBy: micro.feedMeta?.citedBy || [],
     related,
     newer,
     older,

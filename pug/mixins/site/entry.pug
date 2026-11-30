@@ -162,8 +162,25 @@ mixin followUps(feedMeta)
             if issue.dek
               span.followup-dek #{issue.dek}
 
+//- "Cited by 5": press that drew on this post or issue of yours (feedMeta.citedBy), by outlet.
+mixin citedBy(pieces)
+  .entry-cited
+    span.entry-cited-head
+      +siteIcon('quote')
+      |  Cited by #{pieces.length}
+    | #{' '}
+    each piece, i in pieces
+      | #{i === 0 ? '' : pieces.length === 2 ? ' and ' : i === pieces.length - 1 ? ', and ' : ', '}
+      +citedPiece(piece)
+
+mixin citedPiece(piece)
+  if piece.href
+    a.entry-cited-piece(href=piece.href, title=piece.title) #{piece.label}
+  else
+    span.entry-cited-piece(title=piece.title) #{piece.label}
+
 //- A Citation Needed issue: its image beside a "Citation Needed" label, the headline and dek, then
-//- links to read it and to subscribe.
+//- links to read it and to subscribe, and the press that cited it.
 mixin citationNeededBody(entry, meta)
   .entry-cn
     if entry.image
@@ -179,6 +196,8 @@ mixin citationNeededBody(entry, meta)
       p.entry-cn-links
         a.entry-cn-read(href=meta.date.href) Read in Citation Needed →
         |  · #[a(href="https://www.citationneeded.news/signup/") subscribe]
+      if entry.feedMeta && entry.feedMeta.citedBy.length
+        +citedBy(entry.feedMeta.citedBy)
 
 //- Press: a line for coverage of you; cards for your own pieces, talks and appearances. Media is
 //- linked out to, with a player only for a copy you host yourself (mediaUrl, audioUrl).
@@ -360,6 +379,9 @@ mixin siteEntry(entry, options = {})
       .entry-main
         if micro
           +microBody(micro, meta, options)
+          //- On the post's own page, the side lists them instead
+          if !options.isPermalink && entry.feedMeta && entry.feedMeta.citedBy.length
+            +citedBy(entry.feedMeta.citedBy)
         else
           case entry.entryType
             when 'citationNeeded'
