@@ -7,6 +7,7 @@ import {
   pressTagChips,
 } from '../../api/helpers/pressList.js';
 import { ENTITY_SUMMARY_FIELDS } from '../../backend/helpers/entities.js';
+import { drewOnLinks } from '../../backend/helpers/feedMeta.js';
 import { pressAuthorHtml } from '../../backend/helpers/mentionMarkup.js';
 import { loadArchives } from '../../backend/helpers/postContext.js';
 import { Entity } from '../../backend/models/entity.model.js';
@@ -23,18 +24,22 @@ router.get('/', async (req, res) => {
   const archived = await loadArchives(results.results.map((a) => a.href));
   // Author entities, linked in place of the author as written
   const authorIds = results.results.flatMap((a) => a.authors || []);
-  const authors = authorIds.length
-    ? await Entity.find(
-        { _id: { $in: authorIds } },
-        ENTITY_SUMMARY_FIELDS,
-      ).lean()
-    : [];
+  const [authors, drewOnById] = await Promise.all([
+    authorIds.length
+      ? Entity.find({ _id: { $in: authorIds } }, ENTITY_SUMMARY_FIELDS).lean()
+      : [],
+    // The post or issue of yours each piece drew on
+    drewOnLinks(results.results.map((a) => a.drewOn)),
+  ]);
   const byId = new Map(authors.map((e) => [String(e._id), e]));
   for (const article of results.results) {
     article.authorHtml = pressAuthorHtml({
       author: article.author,
       authors: (article.authors || []).map((id) => byId.get(String(id))),
     });
+    article.drewOnLink = article.drewOn
+      ? drewOnById.get(String(article.drewOn._id ?? article.drewOn)) || null
+      : null;
   }
   const page = results.currentPage;
   res.render('press.pug', {

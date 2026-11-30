@@ -14,6 +14,47 @@ block head
 
 block body
   include ../mixins/site/listControls.pug
+
+  //- One press entry; grouped is true under a story it cites, which it then doesn't repeat
+  mixin pressEntry(article, grouped)
+    li.list-entry.h-entry
+      span.list-entry-date
+        if article.dayLabel
+          time.dt-published(datetime=article.date) #{article.dayLabel}
+      div
+        //- The work ("Odd Lots") as the outlet, then its publisher ("Bloomberg"), then the author.
+        //- With no work, the publisher is the outlet.
+        p.list-entry-meta
+          if article.work
+            span.list-entry-outlet.p-publication #{article.work}
+          if article.publisher
+            if article.work
+              | #{' · '}
+              span.p-publisher #{article.publisher}
+            else
+              span.list-entry-outlet.p-publisher #{article.publisher}
+          if (article.work || article.publisher) && article.authorHtml
+            | #{' · '}
+          if article.authorHtml
+            span.p-author!= article.authorHtml
+        p.list-entry-title
+          a.u-url.p-name(href=article.href) #{article.title}
+        if article.drewOnLink && !grouped
+          p.press-citing-story
+            span.press-citing-label Citing my story
+            | #{' '}
+            a(href=article.drewOnLink.href) #{article.drewOnLink.label}
+        - var tags = (article.tags || []).filter((tag) => tag && tag.text)
+        - var archive = article.href ? archived[article.href] : null
+        if tags.length || archive
+          p.list-entry-foot
+            each tag, index in tags
+              if index > 0
+                | #{' · '}
+              a.p-category(href=tagHref(tag), rel="nofollow") #{tagText(tag)}
+            if archive
+              | #{tags.length ? ' · ' : ''}#[a(href=archive) archived]
+
   main#main.site-main.list-layout.h-feed
     .list-main
       header.list-head
@@ -52,31 +93,20 @@ block body
           section.press-month
             h3.press-month-heading #{month.label}
             ul.list-entries
-              each article in month.rows
-                li.list-entry.h-entry
-                  span.list-entry-date
-                    if article.dayLabel
-                      time.dt-published(datetime=article.date) #{article.dayLabel}
-                  div
-                    p.list-entry-meta
-                      if article.work
-                        span.list-entry-outlet.p-publication #{article.work}
-                      if article.work && article.authorHtml
-                        | #{' · '}
-                      if article.authorHtml
-                        span.p-author!= article.authorHtml
-                    p.list-entry-title
-                      a.u-url.p-name(href=article.href) #{article.title}
-                    - var tags = (article.tags || []).filter((tag) => tag && tag.text)
-                    - var archive = article.href ? archived[article.href] : null
-                    if tags.length || archive
-                      p.list-entry-foot
-                        each tag, index in tags
-                          if index > 0
-                            | #{' · '}
-                          a.p-category(href=tagHref(tag), rel="nofollow") #{tagText(tag)}
-                        if archive
-                          | #{tags.length ? ' · ' : ''}#[a(href=archive) archived]
+              each row in month.rows
+                if row.story
+                  //- Several entries citing the same story of yours, under it
+                  li.list-entry.press-citing
+                    span.list-entry-date #{row.dayLabel || ''}
+                    div
+                      p.press-citing-label #{row.entries.length} stories citing my reporting
+                      p.press-citing-story
+                        a(href=row.story.href) #{row.story.label}
+                    ul.press-citing-entries
+                      each article in row.entries
+                        +pressEntry(article, true)
+                else
+                  +pressEntry(row)
 
         - var pagerNofollow = true
 

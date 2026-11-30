@@ -105,6 +105,22 @@ function previousInSeries(book, seriesBooks) {
     : null;
 }
 
+/**
+ * The posts and issues of yours that press pieces drew on, as the column links them, by id.
+ * Deleted ones are left out.
+ * @param {Array} ids drewOn values (ids or populated entries)
+ * @returns {Promise<Map<string, { label: string, href: string }>>}
+ */
+export async function drewOnLinks(ids) {
+  const unique = [...new Set(ids.filter(Boolean).map(idOf))];
+  const entries = unique.length
+    ? await FeedEntry.find({ _id: { $in: unique }, deletedAt: null })
+        .populate(FEED_ENTRY_LABEL_POPULATE)
+        .lean()
+    : [];
+  return new Map(entries.map((entry) => [idOf(entry), neighbour(entry)]));
+}
+
 // The permalink of a post, as archived.
 const permalinkOf = (entry) => {
   const slug = entry.micro?.slug || (entry.post && entry.slug);
@@ -134,51 +150,33 @@ export async function attachFeedMeta(entries) {
       Boolean,
     );
   const urls = entries.flatMap(linksOf);
-  const drewOnIds = [
-    ...new Set(
-      entries
-        .map((entry) => entry.press?.drewOn)
-        .filter(Boolean)
-        .map(idOf),
-    ),
-  ];
   const series = [
     ...new Set(entries.map((entry) => entry.book?.series).filter(Boolean)),
   ];
 
-  const [
-    threads,
-    members,
-    entities,
-    archivedLinks,
-    seriesBooks,
-    drewOnEntries,
-  ] = await Promise.all([
-    threadIds.length
-      ? Thread.find({ _id: { $in: threadIds } }, 'title slug').lean()
-      : [],
-    threadIds.length ? threadMembers(threadIds) : new Map(),
-    aboutIds.length
-      ? Entity.find({ _id: { $in: aboutIds } }, ENTITY_SUMMARY_FIELDS).lean()
-      : [],
-    urls.length
-      ? ArchivedLink.find(
-          { url: { $in: urls }, status: 'ok' },
-          'url archiveUrl',
-        ).lean()
-      : [],
-    series.length
-      ? Book.find(
-          { series: { $in: series } },
-          'title series seriesNumber',
-        ).lean()
-      : [],
-    drewOnIds.length
-      ? FeedEntry.find({ _id: { $in: drewOnIds }, deletedAt: null })
-          .populate(FEED_ENTRY_LABEL_POPULATE)
-          .lean()
-      : [],
-  ]);
+  const [threads, members, entities, archivedLinks, seriesBooks, drewOnById] =
+    await Promise.all([
+      threadIds.length
+        ? Thread.find({ _id: { $in: threadIds } }, 'title slug').lean()
+        : [],
+      threadIds.length ? threadMembers(threadIds) : new Map(),
+      aboutIds.length
+        ? Entity.find({ _id: { $in: aboutIds } }, ENTITY_SUMMARY_FIELDS).lean()
+        : [],
+      urls.length
+        ? ArchivedLink.find(
+            { url: { $in: urls }, status: 'ok' },
+            'url archiveUrl',
+          ).lean()
+        : [],
+      series.length
+        ? Book.find(
+            { series: { $in: series } },
+            'title series seriesNumber',
+          ).lean()
+        : [],
+      drewOnLinks(entries.map((entry) => entry.press?.drewOn)),
+    ]);
   const threadsById = new Map(threads.map((t) => [idOf(t), t]));
   const entitiesById = new Map(entities.map((e) => [idOf(e), e]));
   const archived = Object.fromEntries(
@@ -236,10 +234,9 @@ export async function attachFeedMeta(entries) {
     );
     meta.previousInSeries = previousInSeries(entry.book, seriesBooks);
     // A press piece's "drew on": the post or issue of yours it cited.
-    const drewOn = entry.press?.drewOn
-      ? drewOnEntries.find((e) => idOf(e) === idOf(entry.press.drewOn))
+    meta.drewOn = entry.press?.drewOn
+      ? drewOnById.get(idOf(entry.press.drewOn)) || null
       : null;
-    meta.drewOn = drewOn ? neighbour(drewOn) : null;
     entry.feedMeta = meta;
   });
   return entries;

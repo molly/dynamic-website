@@ -59,4 +59,46 @@ describe('press page', () => {
       ],
     );
   });
+
+  it('groups entries citing the same story within a few days under it', () => {
+    const story = { label: 'Loan story', href: '/micro/entry/loan' };
+    const other = { label: 'Other story', href: '/micro/entry/other' };
+    const months = groupPressByMonth([
+      { title: 'a', date: '2026-11-30', drewOnLink: story },
+      { title: 'b', date: '2026-11-30' },
+      { title: 'c', date: '2026-11-30', drewOnLink: story },
+      { title: 'd', date: '2026-11-29', drewOnLink: story },
+      { title: 'e', date: '2026-11-28', drewOnLink: other },
+      // Too long after the last to join the group
+      { title: 'f', date: '2026-11-20', drewOnLink: story },
+    ]);
+    const rows = months[0].rows;
+    expect(rows.map((r) => r.title || r.story.label)).toEqual([
+      'Loan story',
+      'b',
+      'e',
+      'f',
+    ]);
+    expect(rows[0]).toMatchObject({
+      dayLabel: 'Nov 29–30',
+      entries: [
+        { title: 'a', dayLabel: 'Nov 30' },
+        { title: 'c', dayLabel: 'Nov 30' },
+        { title: 'd', dayLabel: 'Nov 29' },
+      ],
+    });
+    // Cited once, it stays an entry, with the story to show on its own line
+    expect(rows[2]).toMatchObject({ title: 'e', drewOnLink: other });
+  });
+
+  it('dates a group across months, and puts it in the month of its first entry', () => {
+    const story = { label: 'Story', href: '/feed/s' };
+    const months = groupPressByMonth([
+      { title: 'a', date: '2026-11-02', drewOnLink: story },
+      { title: 'b', date: '2026-10-31', drewOnLink: story },
+    ]);
+    expect(months).toHaveLength(1);
+    expect(months[0].label).toBe('November 2026');
+    expect(months[0].rows[0].dayLabel).toBe('Oct 31–Nov 2');
+  });
 });

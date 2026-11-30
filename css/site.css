@@ -19,6 +19,7 @@
   --link-underline: #b8b2d3;
   --highlight: #fdf0b5;
   --chip-border: #d9d9d9;
+  --panel: #f4f4f6;
 
   --serif: 'Newsreader Variable', Georgia, 'Times New Roman', serif;
   --mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -59,6 +60,7 @@
     --link-underline: #5b5185;
     --highlight: #5c4f12;
     --chip-border: #444444;
+    --panel: #202022;
   }
 }
 
@@ -77,6 +79,7 @@
   --link-underline: #5b5185;
   --highlight: #5c4f12;
   --chip-border: #444444;
+  --panel: #202022;
 }
 
 /* Base ----------------------------------------------------------------------------------------- */
@@ -805,6 +808,68 @@ mark {
   color: var(--text-muted);
 }
 
+/* Press citing a story of yours: its title under a purple label, and when several entries cite it
+   within a few days, they sit on panels beneath it */
+.press-citing-label {
+  margin: 0;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-style: normal;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.press-citing-story {
+  margin: 0 0 0.35rem;
+  font-family: var(--serif);
+  font-size: 0.95rem;
+  font-style: italic;
+}
+
+.press-citing-story a {
+  color: var(--text);
+  text-decoration-color: var(--link-underline);
+}
+
+.press-citing-story a:hover {
+  text-decoration-color: var(--accent);
+}
+
+.press-citing > div .press-citing-story {
+  margin: 0.2rem 0 0;
+  font-size: 1.05rem;
+}
+
+.press-citing-entries {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 0.75rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.press-citing-entries .list-entry {
+  padding: 0;
+  border-bottom: 0;
+}
+
+.press-citing-entries .list-entry-date {
+  padding-top: 0.75rem;
+  padding-right: 0.9rem;
+  text-align: right;
+}
+
+.press-citing-entries .list-entry-title {
+  font-size: 1rem;
+}
+
+.press-citing-entries .list-entry > div {
+  padding: 0.75rem 0.9rem;
+  background: var(--panel);
+}
+
 /* Side: a photo, then how journalists can reach you */
 .press-photo {
   margin: 0;
@@ -864,6 +929,11 @@ mark {
   .list-entry {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.2rem;
+  }
+
+  .press-citing-entries .list-entry-date {
+    padding: 0;
+    text-align: left;
   }
 }
 
