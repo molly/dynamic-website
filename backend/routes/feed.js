@@ -1,6 +1,7 @@
 import express from 'express';
 import mongoose from 'mongoose';
 
+import { parseYoutubeUrl } from '../../api/helpers/youtube.js';
 import { mergeSocialLinks } from '../../frontend/js/helpers/editorHelpers.js';
 import {
   FEED_ENTRY_LABEL_POPULATE,
@@ -335,6 +336,10 @@ export function checkPressFields(input) {
     return {
       error: `${PRESS_URL_FIELDS[badUrl]} must be a web address starting with https://.`,
     };
+  }
+  // It's embedded, so it has to be a link to a video
+  if (fields.youtubeUrl && !parseYoutubeUrl(fields.youtubeUrl)) {
+    return { error: 'YouTube must be a link to a YouTube video.' };
   }
   return { fields };
 }

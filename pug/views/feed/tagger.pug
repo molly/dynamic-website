@@ -81,6 +81,7 @@ block body
             input#press-location(type="text", value=press.location || '', placeholder="for an upcoming talk")
           +urlField('slidesUrl', 'slides', 'talk')
           +urlField('transcriptUrl', 'transcript', 'talk podcast radio video tv')
+          //- Embedded in the feed, unless there's your own copy
           +urlField('youtubeUrl', 'YouTube', 'talk video tv')
 
           details.tagger-own-copy(data-kinds="talk podcast radio video tv", open=Boolean(press.mediaUrl || press.audioUrl))

@@ -200,7 +200,8 @@ mixin citationNeededBody(entry, meta)
         +citedBy(entry.feedMeta.citedBy)
 
 //- Press: a line for coverage of you; cards for your own pieces, talks and appearances. Media is
-//- linked out to, with a player only for a copy you host yourself (mediaUrl, audioUrl).
+//- linked out to, with a player for a copy you host yourself (mediaUrl, audioUrl) or, failing
+//- that, its YouTube video (youtubeUrl).
 mixin pressBody(entry, meta)
   - var press = entry.press
   - var archive = entry.feedMeta && press.href ? entry.feedMeta.archived[press.href] : null
@@ -290,13 +291,17 @@ mixin pressBody(entry, meta)
         if press.authorHtml
           span.press-line-author  — !{press.authorHtml}
 
-//- Your own copy of a talk or video, when there is one.
+//- A talk's or video's player: your own copy when there is one, or else its YouTube video.
 mixin pressMedia(press)
+  - var youtubeEmbed = press.mediaUrl ? null : youtubeEmbedUrl(press.youtubeUrl)
   if press.mediaUrl
     .press-video
       video(controls, preload="metadata", src=press.mediaUrl, poster=press.posterUrl, aria-label=press.title)
       if press.duration
         span.press-duration(aria-hidden="true") #{formatDuration(press.duration)}
+  else if youtubeEmbed
+    .press-video.press-youtube
+      iframe(src=youtubeEmbed, title=`${press.title} (YouTube)`, loading="lazy", allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share", referrerpolicy="strict-origin-when-cross-origin", allowfullscreen)
 
 //- A book: cover, series, title and "by Author · 2000 · 470 pages".
 mixin bookBody(book, meta)

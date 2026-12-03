@@ -5,6 +5,7 @@ import { feedExcerpt } from './feedExcerpt.js';
 import { pagerItems } from './pager.js';
 import { groupReading } from './readingGroups.js';
 import { navState, SITE_BAR, SITE_MENU } from './siteNav.js';
+import { youtubeEmbedUrl } from './youtube.js';
 
 export const siteLocals = {
   articleCard: renderArticleCard,
@@ -19,4 +20,5 @@ export const siteLocals = {
   siteBar: SITE_BAR,
   siteMenu: SITE_MENU,
   updateTime,
+  youtubeEmbedUrl,
 };

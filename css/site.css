@@ -2064,6 +2064,14 @@ a.mention-name {
   background: #222;
 }
 
+.press-youtube iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  background: #222;
+}
+
 .press-duration {
   position: absolute;
   right: 0.5rem;

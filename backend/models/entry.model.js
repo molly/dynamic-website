@@ -87,8 +87,8 @@ const PressSchema = new mongoose.Schema({
     index: true,
   },
   // The cards for your own pieces, talks and appearances (set on the tagger page). Most media is
-  // linked out to: href, youtubeUrl. mediaUrl/audioUrl are for the rare copy you host yourself,
-  // and only they get a player.
+  // linked out to: href, youtubeUrl. A player is for the rare copy you host yourself (mediaUrl,
+  // audioUrl) or, failing that, the video on YouTube (youtubeUrl, embedded in the feed).
   leadImage: { type: String, match: /^https?:\/\// }, // Freelance pieces
   duration: Number, // Seconds; typed in for external media, read from a file you upload
   episode: String, // Podcasts: "426"
