@@ -14,13 +14,20 @@ block head
 
 block body
   include ../mixins/site/listControls.pug
+  include ../mixins/feed/icon.pug
 
   //- One press entry; grouped is true under a story it cites, which it then doesn't repeat
   mixin pressEntry(article, grouped)
     li.list-entry.h-entry
+      //- The day, and under it the medium ("Podcast"), unless it's an article
       span.list-entry-date
         if article.dayLabel
           time.dt-published(datetime=article.date) #{article.dayLabel}
+        if article.pageKind
+          span.press-kind
+            span.press-kind-icon(aria-hidden="true")
+              +icon(article.pageKind.icon)
+            | #{article.pageKind.label}
       div
         //- The work ("Odd Lots") as the outlet, then its publisher ("Bloomberg"), then the author.
         //- With no work, the publisher is the outlet.

@@ -1,6 +1,7 @@
 import express from 'express';
 import { getPaginatedAndFilteredFromDb } from '../../api/client.js';
 import { tagText } from '../../api/helpers/listFilters.js';
+import { pressPageKind } from '../../api/helpers/press.js';
 import {
   groupPressByMonth,
   pressHref,
@@ -37,6 +38,7 @@ router.get('/', async (req, res) => {
       author: article.author,
       authors: (article.authors || []).map((id) => byId.get(String(id))),
     });
+    article.pageKind = pressPageKind(article);
     article.drewOnLink = article.drewOn
       ? drewOnById.get(String(article.drewOn._id ?? article.drewOn)) || null
       : null;

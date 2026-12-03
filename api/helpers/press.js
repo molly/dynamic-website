@@ -22,6 +22,25 @@ const KIND_DETAILS = {
   talk: { icon: 'chat', verb: 'Spoke' },
 };
 
+// How the press page shows each medium: a word and its icon (pug/mixins/feed/icon.pug). Articles,
+// most of the list, go unlabeled.
+const PAGE_KINDS = {
+  freelance: { label: 'freelance', icon: 'pencil' },
+  podcast: { label: 'podcast', icon: 'microphone' },
+  radio: { label: 'radio', icon: 'speaker' },
+  video: { label: 'video', icon: 'video' },
+  tv: { label: 'TV', icon: 'tv' },
+  talk: { label: 'talk', icon: 'chat' },
+};
+
+/**
+ * A press entry's medium as the press page shows it, or null for an article (also what one
+ * without a kind is).
+ * @param {{kind?: string}} press
+ * @returns {?{label: string, icon: string}}
+ */
+export const pressPageKind = (press) => PAGE_KINDS[press?.kind] || null;
+
 /**
  * When a press piece goes in the feed: on the day it was published (midnight Eastern), so the feed
  * lists press by publication rather than by when it was added. Null, for the time it's added,

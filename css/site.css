@@ -808,6 +808,22 @@ mark {
   color: var(--text-muted);
 }
 
+/* A press entry's medium, under its day: an icon and a word. Inline within its line, so it lines
+   up with the day however the column is aligned (right, beside a group's panels). */
+.press-kind {
+  display: block;
+  margin-top: 0.6em;
+  color: var(--text);
+}
+
+.press-kind-icon svg {
+  display: inline-block;
+  width: 1.4em;
+  height: 1.4em;
+  margin-right: 0.5em;
+  vertical-align: -0.4em;
+}
+
 /* Press citing a story of yours: its title under a purple label, and when several entries cite it
    within a few days, they sit on panels beneath it */
 .press-citing-label {

@@ -3,8 +3,21 @@ import {
   getPressDetails,
   isUpcoming,
   pressFeedDate,
+  pressPageKind,
 } from '../../../api/helpers/press';
 import { candidateDomains, domainOf } from '../../../backend/helpers/outlets';
+
+describe('pressPageKind', () => {
+  it('gives the medium a word and an icon, but not an article', () => {
+    expect(pressPageKind({ kind: 'podcast' })).toEqual({
+      label: 'podcast',
+      icon: 'microphone',
+    });
+    expect(pressPageKind({ kind: 'tv' })).toEqual({ label: 'TV', icon: 'tv' });
+    expect(pressPageKind({ kind: 'article' })).toBeNull();
+    expect(pressPageKind({})).toBeNull();
+  });
+});
 
 describe('outlet domains', () => {
   it('reads a link’s domain the way outlets store it', () => {
