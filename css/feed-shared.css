@@ -372,14 +372,32 @@ ins.correction {
   margin-bottom: 0;
 }
 
-/* Only part of the post: its last lines fade out */
+/* Only part of the post: it fades where it's cut, its first lines in and/or its last lines out */
 .social-text-partial {
+  --fade: 2.9em;
+  --fade-start: 0px;
+  --fade-end: 0px;
   position: relative;
   mask-image: linear-gradient(
     to bottom,
-    #000 max(0px, calc(100% - 2.9em)),
+    rgb(0 0 0 / 8%) 0,
+    #000 var(--fade-start),
+    #000 max(var(--fade-start), calc(100% - var(--fade-end))),
     rgb(0 0 0 / 8%) 100%
   );
+}
+
+.social-text-fade-start {
+  --fade-start: var(--fade);
+}
+
+.social-text-fade-end {
+  --fade-end: var(--fade);
+}
+
+/* Cut at both ends: a short excerpt fades over its top and bottom halves at most */
+.social-text-fade-start.social-text-fade-end {
+  --fade: min(2.9em, 50%);
 }
 
 /* For screen readers only: the fade says it to everyone else */

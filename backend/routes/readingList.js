@@ -1,10 +1,15 @@
 import express from 'express';
 import { pressFeedDate } from '../../api/helpers/press.js';
 import { queueArchive } from '../helpers/archive.js';
+import { newEntryEntitiesError } from '../helpers/entryEntities.js';
 import { addOutletDomain, outletForUrl } from '../helpers/outlets.js';
 import { SHORTFORM_CARD_FIELDS } from '../helpers/postContext.js';
 import { updateTagsOnCreate } from '../helpers/tags.js';
-import { PressEntry, ShortformEntry } from '../models/entry.model.js';
+import {
+  PRESS_ENTITY_FIELDS,
+  PressEntry,
+  ShortformEntry,
+} from '../models/entry.model.js';
 import {
   FeedEntryPress,
   FeedEntryReading,
@@ -67,6 +72,7 @@ router.get('/outlet', authenticated(), async (req, res) => {
 //  - postToFeed: also make a feed entry (shortform and press).
 //  - archive: queue the link for the Wayback Machine.
 //  - addOutletDomain: match this link's domain to the chosen outlet from now on.
+//  - about: entities the entry is about, kept on its feed entry (so only with postToFeed).
 // Without an `outlet`, the entry gets the outlet matched from its link, if there is one.
 router.post('/entry', authenticated(), async (req, res) => {
   const { type } = req.body;
@@ -74,11 +80,23 @@ router.post('/entry', authenticated(), async (req, res) => {
     postToFeed,
     archive,
     addOutletDomain: addDomain,
+    about,
     ...entry
   } = req.body.entry || {};
   const Model = models[type];
   if (!Model) {
     return res.status(400).send({ message: `Unknown entry type "${type}".` });
+  }
+  // Checked before anything is saved, so a bad list can't leave an entry without its feed entry.
+  const entityLists = { about };
+  if (type === 'press') {
+    for (const field of PRESS_ENTITY_FIELDS) {
+      entityLists[field] = entry[field];
+    }
+  }
+  const entitiesError = newEntryEntitiesError(entityLists, postToFeed);
+  if (entitiesError) {
+    return res.status(400).send({ message: entitiesError });
   }
   let result;
   try {
@@ -99,6 +117,7 @@ router.post('/entry', authenticated(), async (req, res) => {
       await new FeedModel({
         [type]: result._id,
         tags: tagIds,
+        about,
         ...(createdAt ? { createdAt } : {}),
       }).save();
     }

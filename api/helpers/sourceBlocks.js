@@ -3,7 +3,7 @@ import { DateTime } from 'luxon';
 import { formatDuration, formatReadDate } from './blocks.js';
 import { documentSide, joinNames } from './documentParties.js';
 import { isPdfUrl } from './documentUrl.js';
-import { cleanHtml, escapeHtml } from './html.js';
+import { cleanHtml, escapeHtml, htmlToText } from './html.js';
 import { NETWORK_LABELS } from './socialMedia.js';
 
 // Site HTML for blocks that show primary sources: document excerpts, social post cards and
@@ -222,17 +222,63 @@ const authorLine = (post) =>
 // A post's text keeps its links and line breaks, and your highlights ("highlight mine")
 const POST_TEXT_TAGS = ['a', 'br', 'mark'];
 
+// About the two lines a fade covers on the widest card: a highlight with less text than this
+// before (or after) it in its paragraph would fade too, so the cut keeps the paragraph before (or
+// after) as well
+const FADE_CHARS = 130;
+
+// A cut post's paragraphs, around its highlights: one cut at the start begins at the first
+// highlight's paragraph, one cut at the end stops after the last highlight's, with a paragraph
+// more where the highlight is too near the cut to clear the fade. Without highlights, all of them
+// (the text was cut by hand).
+function cutToHighlights(paragraphs, { start, end }) {
+  const first = paragraphs.findIndex((p) => p.includes('<mark>'));
+  if (first === -1) {
+    return paragraphs;
+  }
+  const last = paragraphs.findLastIndex((p) => p.includes('<mark>'));
+  const clears = (html) => htmlToText(html).trim().length >= FADE_CHARS;
+  let from = 0;
+  let to = paragraphs.length;
+  if (start) {
+    const p = paragraphs[first];
+    from = clears(p.slice(0, p.indexOf('<mark>')))
+      ? first
+      : Math.max(0, first - 1);
+  }
+  if (end) {
+    const p = paragraphs[last];
+    to = clears(p.slice(p.lastIndexOf('</mark>') + '</mark>'.length))
+      ? last + 1
+      : Math.min(paragraphs.length, last + 2);
+  }
+  return paragraphs.slice(from, to);
+}
+
 // A post's text, its blank lines made paragraphs (with less space than an empty line). One that's
-// only part of the post fades out, with a note for screen readers.
+// only part of the post is cut around its highlights and fades where it's cut: in at the top when
+// it starts partway in (`partialStart`, e.g. when the highlight is far in), out at the bottom when
+// it stops before the end (`partial`). Screen readers get a note where it's cut instead.
 function postText(post) {
-  const paragraphs = cleanHtml(post.textHtml, POST_TEXT_TAGS)
+  const split = cleanHtml(post.textHtml, POST_TEXT_TAGS)
     .split(/(?:\s*<br>\s*){2,}/)
-    .filter((p) => p.trim())
-    .map((p) => `<p>${p}</p>`)
-    .join('');
-  return post.partial
-    ? `<div class="social-text social-text-partial">${paragraphs}<span class="social-excerpt-note"> (excerpt)</span></div>`
-    : `<div class="social-text">${paragraphs}</div>`;
+    .filter((p) => p.trim());
+  const shown =
+    post.partial || post.partialStart
+      ? cutToHighlights(split, { start: post.partialStart, end: post.partial })
+      : split;
+  const paragraphs = shown.map((p) => `<p>${p}</p>`).join('');
+  if (!post.partial && !post.partialStart) {
+    return `<div class="social-text">${paragraphs}</div>`;
+  }
+  const classes = [
+    'social-text',
+    'social-text-partial',
+    post.partialStart && 'social-text-fade-start',
+    post.partial && 'social-text-fade-end',
+  ].filter(Boolean);
+  const note = (text) => `<span class="social-excerpt-note">${text}</span>`;
+  return `<div class="${classes.join(' ')}">${post.partialStart ? note('(excerpt) ') : ''}${paragraphs}${post.partial && !post.partialStart ? note(' (excerpt)') : ''}</div>`;
 }
 
 // How many highlights the posts on a card (and the posts they quote) have

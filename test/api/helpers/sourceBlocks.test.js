@@ -379,7 +379,59 @@ describe('renderSocialPost', () => {
       },
     });
     expect(html).toContain(
-      '<div class="social-text social-text-partial"><p>Loss might be <mark>a bit higher</mark> than that<br>and more</p><span class="social-excerpt-note"> (excerpt)</span></div>',
+      '<div class="social-text social-text-partial social-text-fade-end"><p>Loss might be <mark>a bit higher</mark> than that<br>and more</p><span class="social-excerpt-note"> (excerpt)</span></div>',
+    );
+    // Cut at the start, or at both ends: it fades in, and the note comes first
+    const cut = (fields) =>
+      renderSocialPost({
+        data: {
+          posts: [
+            {
+              network: 'twitter',
+              handle: 'x',
+              textHtml: 'far in <mark>here</mark>',
+              media: [],
+              ...fields,
+            },
+          ],
+        },
+      });
+    expect(cut({ partialStart: true })).toContain(
+      '<div class="social-text social-text-partial social-text-fade-start"><span class="social-excerpt-note">(excerpt) </span><p>far in <mark>here</mark></p></div>',
+    );
+    // Cut around the highlight: the paragraphs before and after it go, but where the highlight is
+    // too near the cut to clear the fade, the paragraph next to it stays
+    const long = 'x'.repeat(200);
+    const paragraphs = (...ps) => ps.join('<br><br>');
+    expect(
+      cut({
+        partialStart: true,
+        partial: true,
+        textHtml: paragraphs(
+          'one',
+          'two',
+          `${long} <mark>hi</mark>`,
+          'three',
+          'four',
+        ),
+      }),
+    ).toContain(`<p>${long} <mark>hi</mark></p><p>three</p></div>`);
+    expect(
+      cut({
+        partialStart: true,
+        textHtml: paragraphs('one', 'two', '<mark>hi</mark> there', 'three'),
+      }),
+    ).toContain(
+      '</span><p>two</p><p><mark>hi</mark> there</p><p>three</p></div>',
+    );
+    expect(
+      cut({
+        partial: true,
+        textHtml: paragraphs('one', `<mark>hi</mark> ${long}`, 'two'),
+      }),
+    ).toContain(`<p>one</p><p><mark>hi</mark> ${long}</p><span`);
+    expect(cut({ partialStart: true, partial: true })).toContain(
+      '<div class="social-text social-text-partial social-text-fade-start social-text-fade-end"><span class="social-excerpt-note">(excerpt) </span><p>far in <mark>here</mark></p></div>',
     );
     expect(html).toContain('highlight mine');
     // Blank lines are paragraphs; two highlights are "highlights"

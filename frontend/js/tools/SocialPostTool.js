@@ -16,8 +16,9 @@ import { isolateKeys } from './DocumentTool.js';
 // survives the original being deleted. Twitter posts are fetched by the local X helper (Twitter has
 // no free API), and can still be entered by hand when it isn't running.
 // Data: { posts: [post], screenshot } (post as in backend/helpers/socialFetch.js). A post's text
-// can have highlights (<mark>, "highlight mine"), and `partial: true` marks it as only part of the
-// post, shown fading out.
+// can have highlights (<mark>, "highlight mine"). `partialStart: true` shows only part of it,
+// starting near its first highlight and fading in, and `partial: true` stopping near its last
+// highlight and fading out (api/helpers/sourceBlocks.js). Without highlights, they only fade.
 
 // What a post's text keeps: its links and line breaks, and your highlights
 const TEXT_TAGS = ['a', 'br', 'mark'];
@@ -153,7 +154,8 @@ export default class SocialPostTool {
         ${manual && !this.readOnly ? '<label class="link-button sp-upload">+ image or video<input type="file" accept="image/*,video/*" class="sp-media-input" hidden></label> or <button type="button" class="link-button sp-media-url">use a link</button>' : ''}
         <div class="sp-meta">
           ${field('originalUrl', post.originalUrl, 'Link to the post', 'url')}
-          <label class="sp-partial"><input type="checkbox" data-partial${post.partial ? ' checked' : ''}${ro}> only part of the post (fades out)</label>
+          <label class="sp-partial"><input type="checkbox" data-partial-start${post.partialStart ? ' checked' : ''}${ro}> cut at the start (fades in)</label>
+          <label class="sp-partial"><input type="checkbox" data-partial${post.partial ? ' checked' : ''}${ro}> cut at the end (fades out)</label>
         </div>
       </div>`;
   }
@@ -422,6 +424,10 @@ export default class SocialPostTool {
       })),
       textHtml: cleanHtml(own('.sp-text')[0].innerHTML, TEXT_TAGS),
     };
+    const partialStart = own('[data-partial-start]')[0];
+    if (partialStart) {
+      updated.partialStart = partialStart.checked || undefined;
+    }
     const partial = own('[data-partial]')[0];
     if (partial) {
       updated.partial = partial.checked || undefined;
