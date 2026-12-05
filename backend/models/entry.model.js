@@ -1,6 +1,9 @@
 import mongoose from 'mongoose';
-import { generateRssForReading } from '../helpers/rss.js';
 import db from './db.js';
+
+// RSS is regenerated after a save. It's imported then, not up front: it reads the site through
+// the API, which uses these models, so a static import would make the models depend on themselves.
+const rss = () => import('../helpers/rss.js');
 
 export const EntrySchema = {
   title: { type: String, required: true },
@@ -44,6 +47,7 @@ const ShortformSchema = new mongoose.Schema({
 });
 
 ShortformSchema.post('save', async () => {
+  const { generateRssForReading } = await rss();
   await generateRssForReading();
 });
 

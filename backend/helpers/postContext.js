@@ -1,11 +1,15 @@
 import { ArchivedLink } from '../models/archivedLink.model.js';
 import { Entity } from '../models/entity.model.js';
-import { ShortformEntry } from '../models/entry.model.js';
+import { PressEntry, ShortformEntry } from '../models/entry.model.js';
+import { FeedEntry } from '../models/feed/feedEntry.model.js';
+import MicroEntry from '../models/micro/microEntry.model.js';
+import { feedEntryHref, labelFeedEntry, microText } from './feedEntries.js';
 import { extractUrlsFromBlocks } from './links.js';
 import { expandMentionsInPost, loadMentionedEntities } from './mentions.js';
 
 // What a post needs looked up before it can be shown: mentioned entities, the reading entries
-// that article cards and roundups point at, and Wayback copies of the links it shows.
+// that article cards and roundups point at, your own posts that article cards point at, and
+// Wayback copies of the links it shows.
 
 // The fields the article card and roundup blocks show.
 export const SHORTFORM_CARD_FIELDS =
@@ -37,11 +41,20 @@ const withNestedBlocks = (blocks = []) =>
       : [block],
   );
 
+// An article card points at a reading entry, or with model 'FeedEntry' at one of your own posts
+// (a micro post, newsletter issue or press piece).
+const OWN_POST = 'FeedEntry';
+const isOwnPostCard = (block) => block.data?.model === OWN_POST;
+
 function referencedShortformIds(posts) {
   const ids = new Set();
   for (const post of posts) {
     for (const block of withNestedBlocks(post?.blocks)) {
-      if (block.type === 'article' && block.data?.ref) {
+      if (
+        block.type === 'article' &&
+        block.data?.ref &&
+        !isOwnPostCard(block)
+      ) {
         ids.add(String(block.data.ref));
       } else if (block.type === 'roundup') {
         for (const item of block.data?.items || []) {
@@ -69,6 +82,121 @@ async function loadReferencedShortform(posts) {
   return Object.fromEntries(entries.map((e) => [String(e._id), e]));
 }
 
+// What an own-post card needs of each kind of feed entry.
+export const OWN_POST_POPULATE = [
+  { path: 'micro', model: MicroEntry, select: 'title slug post' },
+  { path: 'press', model: PressEntry, select: 'title href work leadImage' },
+];
+
+const DEK_LENGTH = 200;
+const shorten = (text, length) =>
+  text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text;
+
+const stripTags = (html) =>
+  String(html || '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .trim();
+
+// A post's first picture, from an image or gallery block.
+function firstImage(blocks = []) {
+  for (const block of blocks) {
+    if (block.type === 'image' && block.data?.file?.url) {
+      return { image: block.data.file.url, imageAlt: block.data.alt || '' };
+    }
+    const file = block.type === 'gallery' && block.data?.files?.[0];
+    if (file?.url) {
+      return { image: file.url, imageAlt: file.alt || '' };
+    }
+  }
+  return { image: null, imageAlt: '' };
+}
+
+/**
+ * An article card's entry for one of your own posts (a micro post, a newsletter issue or a press
+ * piece, populated with OWN_POST_POPULATE), shown like the "Followed up in" cards: a picture, the
+ * title, and a line under it (`dek`). A newsletter issue's line is its excerpt; a titled micro
+ * post's is the start of its text (an untitled one is named by that already); a press piece's is
+ * its outlet.
+ * @param {Object} entry A feed entry
+ * @param {{site?: string}} [options] site: prefix for links within the site, for a link that has
+ *   to work elsewhere (the snapshot the editor stores, which threads and webmentions use)
+ * @returns {?Object}
+ */
+export function ownPostCard(entry, { site = '' } = {}) {
+  const href = feedEntryHref(entry);
+  if (!href) {
+    return null;
+  }
+  const card = {
+    title: labelFeedEntry(entry).label,
+    href: href.startsWith('/') ? `${site}${href}` : href,
+  };
+  if (entry.press) {
+    return {
+      ...card,
+      title: entry.press.title,
+      image: entry.press.leadImage || null,
+      imageAlt: '',
+      dek: entry.press.work || '',
+    };
+  }
+  if (entry.micro) {
+    return {
+      ...card,
+      ...firstImage(entry.micro.post?.blocks),
+      dek: entry.micro.title ? shorten(microText(entry.micro), DEK_LENGTH) : '',
+    };
+  }
+  return {
+    ...card,
+    image: entry.image || null,
+    imageAlt: entry.imageAlt || '',
+    dek: stripTags(entry.excerpt),
+  };
+}
+
+function referencedOwnPostIds(posts) {
+  const ids = new Set();
+  for (const post of posts) {
+    for (const block of withNestedBlocks(post?.blocks)) {
+      if (block.type === 'article' && block.data?.ref && isOwnPostCard(block)) {
+        ids.add(String(block.data.ref));
+      }
+    }
+  }
+  return [...ids];
+}
+
+async function loadReferencedOwnPosts(posts) {
+  const ids = referencedOwnPostIds(posts);
+  if (!ids.length) {
+    return {};
+  }
+  const entries = await FeedEntry.find({ _id: { $in: ids }, deletedAt: null })
+    .populate(OWN_POST_POPULATE)
+    .lean();
+  return Object.fromEntries(
+    entries
+      // A micro post's feed entry outlives the post when it's deleted
+      .filter((entry) => entry.__t !== 'FeedEntryMicro' || entry.micro)
+      .map((entry) => [String(entry._id), ownPostCard(entry)])
+      .filter(([, card]) => card),
+  );
+}
+
+/**
+ * The reading entry or own post an article card points at, as it is now, from loadPostContext.
+ * Undefined when it's gone; the card's stored snapshot stands in for it then.
+ * @param {Object} data The block's data
+ * @param {{shortform?: Object, ownPosts?: Object}} context
+ * @returns {Object|undefined}
+ */
+export const currentArticleEntry = (
+  data,
+  { shortform = {}, ownPosts = {} } = {},
+) => (data?.model === OWN_POST ? ownPosts : shortform)[String(data?.ref)];
+
 /**
  * Wayback copies of these URLs, as { url: archiveUrl }, for the ones archived successfully.
  * @param {string[]} urls
@@ -89,19 +217,21 @@ export async function loadArchives(urls) {
  * Look up everything a set of posts refers to.
  * @param {{blocks: Object[]}[]} posts
  * @param {{urls?: string[]}} [options] urls: other links shown with the posts (related posts)
- * @returns {Promise<{mentions: Object, shortform: Object, archived: Object}>}
+ * @returns {Promise<{mentions: Object, shortform: Object, ownPosts: Object, archived: Object}>}
  */
 export async function loadPostContext(posts, { urls = [] } = {}) {
-  const [mentions, shortform] = await Promise.all([
+  const [mentions, shortform, ownPosts] = await Promise.all([
     loadMentionedEntities(posts),
     loadReferencedShortform(posts),
+    loadReferencedOwnPosts(posts),
   ]);
   const archived = await loadArchives([
     ...posts.flatMap((post) => extractUrlsFromBlocks(post?.blocks || [])),
     ...Object.values(shortform).map((entry) => entry.href),
+    ...Object.values(ownPosts).map((entry) => entry.href),
     ...urls,
   ]);
-  return { mentions, shortform, archived };
+  return { mentions, shortform, ownPosts, archived };
 }
 
 /**
@@ -111,17 +241,21 @@ export async function loadPostContext(posts, { urls = [] } = {}) {
  * link to where they appear in it. Documents set to show their full passage get `fullPassage` on
  * the post's own page (`postPage`); everywhere else they show only their highlights.
  * @param {{blocks: Object[]}} post
- * @param {{mentions?: Object, shortform?: Object, archived?: Object}} context From loadPostContext
+ * @param {{mentions?: Object, shortform?: Object, ownPosts?: Object, archived?: Object}} context
+ *   From loadPostContext
  * @param {{quoteSource?: string, postPage?: boolean}} [options]
  */
 export function preparePostForDisplay(
   post,
-  { mentions = {}, shortform = {}, archived = {} } = {},
+  { mentions = {}, shortform = {}, ownPosts = {}, archived = {} } = {},
   { quoteSource, postPage = false } = {},
 ) {
   const expanded = expandMentionsInPost(post, mentions);
   const prepare = (block) => {
-    const prepared = { ...attachEntries(block, shortform), archived };
+    const prepared = {
+      ...attachEntries(block, { shortform, ownPosts }),
+      archived,
+    };
     if (prepared.type === 'quote' && quoteSource) {
       prepared.data = {
         ...prepared.data,
@@ -171,13 +305,16 @@ export function textFragmentUrl(url, html) {
   return `${url.split('#')[0]}#:~:text=${fragment}`;
 }
 
-// Current reading entries for article cards and roundups. (preparePostForDisplay reaches the
-// blocks inside comparisons.)
-function attachEntries(block, shortform) {
+// Current reading entries and own posts for article cards, and reading entries for roundups.
+// (preparePostForDisplay reaches the blocks inside comparisons.)
+function attachEntries(block, { shortform, ownPosts }) {
   if (block.type === 'article') {
     return {
       ...block,
-      data: { ...block.data, entry: shortform[String(block.data.ref)] },
+      data: {
+        ...block.data,
+        entry: currentArticleEntry(block.data, { shortform, ownPosts }),
+      },
     };
   }
   if (block.type === 'roundup') {

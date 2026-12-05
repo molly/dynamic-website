@@ -76,7 +76,7 @@ mixin microBody(micro, meta, options)
       p.entry-continues
         a(href=meta.date.href) continue reading →
     else
-      +microExtras(micro, micro.updates || [])
+      +microExtras(micro, meta.date.href, micro.updates || [])
 
 //- A live post: "Live coverage · ended · Oct 29, 5:30–5:52 pm EDT", then a timeline down a purple
 //- rail, in time order: the first post, then each live update. In the feed, the first post and the
@@ -112,17 +112,20 @@ mixin liveBody(micro, meta, options)
           a(href=meta.date.href) #{skipped} earlier #{skipped === 1 ? 'update' : 'updates'} →
       each update in shown
         li.live-entry.live-update(id=`update-${update.id}`)
+          //- Its time links to it, on the post's page, where every live update is shown
           p.update-time
-            time(datetime=toISOWithoutMillis(update.at), title=update.timestamps.absoluteTime, data-local="update", data-ref=toISOWithoutMillis(micro.createdAt)) #{updateTime(update.at, micro.createdAt)}
+            a(href=`${meta.date.href}#update-${update.id}`)
+              time(datetime=toISOWithoutMillis(update.at), title=update.timestamps.absoluteTime, data-local="update", data-ref=toISOWithoutMillis(micro.createdAt)) #{updateTime(update.at, micro.createdAt)}
           if update.headline
             h3.update-headline #{update.headline}
           .entry-content
             each block in update.html
               != block
-  +microExtras(micro, (micro.updates || []).filter((u) => u.kind !== 'live'))
+  +microExtras(micro, meta.date.href, (micro.updates || []).filter((u) => u.kind !== 'live'))
 
 //- After a post: the articles it's related to as cards, then its updates and corrections.
-mixin microExtras(micro, updates)
+//- href is the post's page; each update's time links to it there.
+mixin microExtras(micro, href, updates)
   - var related = (micro.relatedPosts || []).filter((r) => r.ref)
   //- Related articles, as cards after the post, with their summaries and excerpts
   if related.length
@@ -138,7 +141,8 @@ mixin microExtras(micro, updates)
             span
               span.update-label #{update.label}
               |  ·
-              time(datetime=toISOWithoutMillis(update.at), title=update.timestamps.absoluteTime, data-local="update", data-ref=toISOWithoutMillis(micro.createdAt)) #{updateTime(update.at, micro.createdAt)}
+              a(href=`${href}#update-${update.id}`)
+                time(datetime=toISOWithoutMillis(update.at), title=update.timestamps.absoluteTime, data-local="update", data-ref=toISOWithoutMillis(micro.createdAt)) #{updateTime(update.at, micro.createdAt)}
           if update.headline
             h3.update-headline #{update.headline}
           .entry-content

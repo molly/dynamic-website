@@ -22,9 +22,11 @@
   --panel: #f4f4f6;
 
   --serif: 'Newsreader Variable', Georgia, 'Times New Roman', serif;
-  --mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo,
+    monospace;
   --quote-face: 'Instrument Serif', 'Newsreader Variable', Georgia, serif;
-  --social-face: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --social-face: 'Inter Variable', system-ui, -apple-system, 'Segoe UI',
+    sans-serif;
 
   --main-width: 42rem;
   --meta-width: 16rem;
@@ -2241,10 +2243,24 @@ a.mention-name {
 }
 
 /* "Followed up in Citation Needed" */
-.followups {
-  margin-top: 1.25rem;
+/* A card in a post for one of your own posts (api/helpers/blocks.js) looks like a follow-up, without
+   the heading, and with any excerpts under it */
+.followups,
+.own-post-card {
   padding: 0.8rem 1rem 1rem;
   background: var(--accent-wash);
+}
+
+.followups {
+  margin-top: 1.25rem;
+}
+
+.own-post-card {
+  margin: 1.25em 0;
+}
+
+.own-post-card .article-card-excerpt:last-child {
+  margin-bottom: 0;
 }
 
 .followups-head {

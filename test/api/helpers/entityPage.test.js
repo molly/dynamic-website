@@ -9,6 +9,7 @@ import {
   currentMembers,
   entityEntriesQuery,
   entryRow,
+  relationSections,
 } from '../../../backend/helpers/entityPage';
 
 describe('entity pages', () => {
@@ -101,6 +102,31 @@ describe('entity pages', () => {
       'Changpeng Zhao: founder, former CEO',
       'BNB: token',
     ]);
+  });
+
+  it('lists each relation once: an affiliate under Affiliated, not Related too', () => {
+    const jr = { _id: 'jr', name: 'Donald Trump Jr.' };
+    const eric = { _id: 'eric', name: 'Eric Trump' };
+    const row = (entity, kind, label, current) => ({
+      entity,
+      kind,
+      direction: 'to',
+      name: entity.name,
+      href: `/people/${entity._id}`,
+      label,
+      current,
+    });
+    const { affiliated, related } = relationSections(
+      [
+        row(jr, 'affiliated', 'strategic adviser', false),
+        row(eric, 'works_at', 'employee', true),
+      ],
+      [],
+    );
+    expect(affiliated.map((r) => `${r.name}: ${r.label}`)).toEqual([
+      'Donald Trump Jr.: former strategic adviser',
+    ]);
+    expect(related.map((r) => r.name)).toEqual(['Eric Trump']);
   });
 
   it('lists entries about the entity or with its tag', () => {

@@ -1,8 +1,11 @@
 import mongoose from 'mongoose';
 import { NETWORKS } from '../../../api/helpers/socialMedia.js';
-import { generateRssForFeed } from '../../helpers/rss.js';
 import db from '../db.js';
 import MicroEntry from '../micro/microEntry.model.js';
+
+// RSS is regenerated after a save. It's imported then, not up front: it reads the site through
+// the API, which uses these models, so a static import would make the models depend on themselves.
+const rss = () => import('../../helpers/rss.js');
 
 const FeedEntrySchema = new mongoose.Schema(
   {
@@ -51,7 +54,10 @@ FeedEntrySchema.index({ about: 1, createdAt: -1 });
 FeedEntrySchema.index({ tags: 1, createdAt: -1 }); // Entity pages list entries with the entity's tag
 
 // Generate RSS on each save
-FeedEntrySchema.post('save', generateRssForFeed);
+FeedEntrySchema.post('save', async () => {
+  const { generateRssForFeed } = await rss();
+  await generateRssForFeed();
+});
 export const FeedEntry = db.connection.model(
   'FeedEntry',
   FeedEntrySchema,

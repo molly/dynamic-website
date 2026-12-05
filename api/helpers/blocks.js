@@ -135,13 +135,7 @@ export function renderArticleCard(
   ]
     .filter(Boolean)
     .join(' · ');
-  const quotes = excerpts
-    .filter((excerpt) => String(excerpt || '').trim())
-    .map(
-      (excerpt) =>
-        `<blockquote class="article-card-excerpt"><p>${escapeHtml(excerpt)}</p></blockquote>`,
-    )
-    .join('');
+  const quotes = excerptQuotes(excerpts);
   const summaryHtml =
     summary && stripTags(entry.summary || '').trim()
       ? `<div class="article-card-summary">${cleanHtml(entry.summary, ['a', 'b', 'strong', 'i', 'em', 'br', 'p'])}</div>`
@@ -153,8 +147,41 @@ ${summaryHtml}${quotes}${footer ? `<p class="article-card-footer">${footer}</p>`
 </aside>`;
 }
 
-/** "Linked article" block: a reading entry and the excerpts picked from it. */
+const excerptQuotes = (excerpts = []) =>
+  excerpts
+    .filter((excerpt) => String(excerpt || '').trim())
+    .map(
+      (excerpt) =>
+        `<blockquote class="article-card-excerpt"><p>${escapeHtml(excerpt)}</p></blockquote>`,
+    )
+    .join('');
+
+/**
+ * A card for one of your own posts, like the "Followed up in Citation Needed" cards (the followUps
+ * mixin in pug/mixins/site/entry.pug): its picture, title and line, then any excerpts.
+ * @param {{title: string, href: string, image?: string, imageAlt?: string, dek?: string}} post
+ * @param {string[]} [excerpts]
+ */
+export function renderOwnPostCard(post, excerpts = []) {
+  if (!post) {
+    return '';
+  }
+  const image = post.image
+    ? `<img src="${escapeHtml(post.image)}" alt="${escapeHtml(post.imageAlt || '')}" loading="lazy">`
+    : '';
+  const dek = post.dek
+    ? `<span class="followup-dek">${escapeHtml(post.dek)}</span>`
+    : '';
+  return `<aside class="own-post-card">
+<a class="followup" href="${escapeHtml(post.href)}">${image}<span class="followup-text"><span class="followup-title">${escapeHtml(post.title)}</span>${dek}</span></a>
+${excerptQuotes(excerpts)}</aside>`;
+}
+
+/** "Linked article" block: a reading entry or one of your own posts, and excerpts picked from it. */
 export function renderArticle({ data, archived }) {
+  if (data.model === 'FeedEntry') {
+    return renderOwnPostCard(data.entry || data.snapshot, data.excerpts);
+  }
   return renderArticleCard(data.entry || data.snapshot, {
     excerpts: data.excerpts || [],
     archived,

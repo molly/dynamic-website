@@ -4,10 +4,10 @@ import mongoose from 'mongoose';
 import { parseYoutubeUrl } from '../../api/helpers/youtube.js';
 import { mergeSocialLinks } from '../../frontend/js/helpers/editorHelpers.js';
 import {
-  FEED_ENTRY_LABEL_POPULATE,
   labelFeedEntry,
   populateTaggerFields,
 } from '../helpers/feedEntries.js';
+import { OWN_POST_POPULATE, ownPostCard } from '../helpers/postContext.js';
 import { updateTagsOnCreate, updateTagsOnEdit } from '../helpers/tags.js';
 import { Book } from '../models/book.model.js';
 import {
@@ -32,12 +32,26 @@ const router = express.Router();
 
 // Search entries by kind, newest first: posts (micro), newsletter issues (citationNeeded) and press.
 // With no query, the most recent ones. ?kinds=micro,citationNeeded,press picks the kinds (default:
-// posts and issues, for what a press piece drew on); ?exclude=<feed entry id> leaves one out.
+// posts and issues, for what a press piece drew on); ?exclude=<feed entry id> leaves one out. Each
+// comes with `snapshot`, what an article card linking to it stores.
 const SEARCH_KINDS = {
   micro: 'FeedEntryMicro',
   citationNeeded: 'FeedEntryCitationNeeded',
   press: 'FeedEntryPress',
 };
+
+const SITE = 'https://www.mollywhite.net';
+
+// The card fields an article card keeps, so threads, webmentions and the editor don't look it up
+// again. Its links are full URLs, for the networks a thread is posted to.
+const snapshotOf = (card) =>
+  card && {
+    title: card.title,
+    href: card.href,
+    image: card.image || null,
+    imageAlt: card.imageAlt || '',
+    dek: card.dek || '',
+  };
 
 router.get('/entries/search', authenticated(), async (req, res) => {
   try {
@@ -89,9 +103,14 @@ router.get('/entries/search', authenticated(), async (req, res) => {
     const entries = await FeedEntry.find({ ...filter, deletedAt: null })
       .sort({ createdAt: -1 })
       .limit(10)
-      .populate(FEED_ENTRY_LABEL_POPULATE)
+      .populate(OWN_POST_POPULATE)
       .lean();
-    res.json(entries.map(labelFeedEntry));
+    res.json(
+      entries.map((entry) => ({
+        ...labelFeedEntry(entry),
+        snapshot: snapshotOf(ownPostCard(entry, { site: SITE })),
+      })),
+    );
   } catch (err) {
     logger.error('Feed entry search failed', err);
     res.status(500).json({ error: err.message });

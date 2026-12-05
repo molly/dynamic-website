@@ -251,6 +251,45 @@ export const currentMembers = (rows) =>
     .filter((r) => r.kind === 'member_of' && r.direction === 'to' && r.current)
     .sort((a, b) => hasSeat(b) - hasSeat(a) || a.name.localeCompare(b.name));
 
+/**
+ * The page's lists of related entities, each relation in one of them: parties, sponsors, current
+ * members and affiliates in their own sections, and the rest under Related, then entities sharing
+ * entries with this one.
+ * @param {Object[]} relationRows The entity's relations, as relationRow makes them
+ * @param {{entity: Object, count: number}[]} shared As sharedEntities makes them
+ */
+export function relationSections(relationRows, shared) {
+  const ofKind = (kind) => relationRows.filter((r) => r.kind === kind);
+  const parties = ofKind('party_to').filter((r) => r.direction === 'to');
+  const sponsors = ofKind('sponsored').filter((r) => r.direction === 'to');
+  // A body's current members, those with a seat (Chair, Ranking Member) first
+  const members = currentMembers(relationRows);
+  const affiliated = ofKind('affiliated');
+  const listed = new Set([...parties, ...sponsors, ...members, ...affiliated]);
+  // Labelled relations first, then entities sharing entries, without repeats.
+  const related = [
+    ...combineRelations(relationRows.filter((r) => r.href && !listed.has(r))),
+    ...shared
+      .filter(
+        (s) => !relationRows.some((r) => idOf(r.entity) === idOf(s.entity)),
+      )
+      .map((s) => ({
+        name: s.entity.name,
+        href: entityUrl(s.entity),
+        italic: isItalicEntity(s.entity),
+        count: s.count,
+      })),
+  ].slice(0, RELATED_LIMIT);
+  return {
+    parties,
+    sponsors,
+    members,
+    // One row each, ended ones "former"
+    affiliated: combineRelations(affiliated),
+    related,
+  };
+}
+
 // Relations as rows: the other entity, linked when it has a page, and the label.
 function relationRow(relation) {
   const other = relation.other;
@@ -368,21 +407,6 @@ export async function loadEntityPage(type, slug, { filter, all = false } = {}) {
   const shown = all ? filtered : filtered.slice(0, ENTRY_LIMIT);
 
   const relationRows = relations.map(relationRow);
-  const ofKind = (kind) => relationRows.filter((r) => r.kind === kind);
-  // Labelled relations first, then entities sharing entries, without repeats.
-  const related = [
-    ...combineRelations(relationRows.filter((r) => r.href)),
-    ...shared
-      .filter(
-        (s) => !relationRows.some((r) => idOf(r.entity) === idOf(s.entity)),
-      )
-      .map((s) => ({
-        name: s.entity.name,
-        href: entityUrl(s.entity),
-        italic: isItalicEntity(s.entity),
-        count: s.count,
-      })),
-  ].slice(0, RELATED_LIMIT);
 
   return {
     entity,
@@ -407,12 +431,7 @@ export async function loadEntityPage(type, slug, { filter, all = false } = {}) {
     entryCount: filtered.length,
     years: byYear(shown),
     hasMore: shown.length < filtered.length,
-    parties: ofKind('party_to').filter((r) => r.direction === 'to'),
-    sponsors: ofKind('sponsored').filter((r) => r.direction === 'to'),
-    // A body's current members, those with a seat (Chair, Ranking Member) first
-    members: currentMembers(relationRows),
-    affiliated: ofKind('affiliated'),
-    related,
+    ...relationSections(relationRows, shared),
     documents,
     outlet,
     complaintArchive: entity.complaint?.pdfUrl

@@ -60,7 +60,8 @@ mixin microEntry(entry, {isLoggedIn=false, isInFeed=false, isInMicroFeed=false, 
                 p.update-meta
                   span.update-label #{update.label}
                   |  · 
-                  time(datetime=toISOWithoutMillis(update.at), title=update.timestamps.absoluteTime) #{update.timestamps.absoluteTime}
+                  a(href=`${baseUrl}/micro/entry/${entry.slug}#update-${update.id}`)
+                    time(datetime=toISOWithoutMillis(update.at), title=update.timestamps.absoluteTime) #{update.timestamps.absoluteTime}
                 if update.headline
                   h3.update-headline #{update.headline}
                 each block in update.html

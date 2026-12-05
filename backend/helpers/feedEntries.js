@@ -23,22 +23,27 @@ function truncate(text) {
     : text;
 }
 
-// Most micro posts are untitled, so fall back to the start of their first text block.
-function microLabel(micro) {
-  if (micro.title) {
-    return micro.title;
-  }
+/**
+ * A micro post's first text block as plain text: tags dropped and entities like &amp; decoded,
+ * since templates escape it again. Empty when it has no text.
+ * @param {Object} micro With post
+ * @returns {string}
+ */
+export function microText(micro) {
   const textBlock = micro.post?.blocks?.find((block) => block.data?.text);
   if (!textBlock) {
-    return 'Untitled post';
+    return '';
   }
-  // Its text, not its markup: tags dropped and entities like &amp; decoded, since templates
-  // escape the label again.
   return cheerio
     .load(textBlock.data.text, null, false)
     .text()
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+// Most micro posts are untitled, so fall back to the start of their first text block.
+function microLabel(micro) {
+  return micro.title || microText(micro) || 'Untitled post';
 }
 
 // Where an entry's metadata is edited; null for entry types without an editor yet.

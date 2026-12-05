@@ -1,9 +1,13 @@
 import { escapeHtml } from '../helpers/escapeHtml.js';
 import { createShortformSearch, snapshotOf } from './shortformSearch.js';
 
-// "Linked article" block: a card for a shortform reading entry, with the excerpts you choose.
-// Data: { ref, excerpts: [string], snapshot: { title, href, work, author } }
-// The site shows the entry's current details; the snapshot is for threads and as a fallback.
+// "Linked article" block: a card for a shortform reading entry or one of your own posts (a micro
+// post, newsletter issue or press piece), with the excerpts you choose.
+// Data: { ref, model, excerpts: [string], snapshot }
+// model is 'FeedEntry' when ref is your own post's feed entry, and the snapshot is
+// { title, href, image, imageAlt, dek }; unset, ref is a reading entry, and the snapshot is
+// { title, href, work, author }. The site shows the entry's current details; the snapshot is for
+// threads and as a fallback.
 
 export default class ArticleTool {
   static get toolbox() {
@@ -34,15 +38,26 @@ export default class ArticleTool {
 
   draw() {
     if (!this.data.ref) {
-      createShortformSearch(this.wrapper, (entry) => {
-        this.entry = entry;
-        this.data = {
-          ref: entry._id,
-          snapshot: snapshotOf(entry),
-          excerpts: (entry.excerpts || []).slice(0, 1),
-        };
-        this.draw();
-      }).focus();
+      createShortformSearch(
+        this.wrapper,
+        (entry, { own }) => {
+          this.entry = entry;
+          this.data = own
+            ? {
+                ref: entry._id,
+                model: 'FeedEntry',
+                snapshot: entry.snapshot,
+                excerpts: [],
+              }
+            : {
+                ref: entry._id,
+                snapshot: snapshotOf(entry),
+                excerpts: (entry.excerpts || []).slice(0, 1),
+              };
+          this.draw();
+        },
+        { ownPosts: true },
+      ).focus();
       return;
     }
     const { snapshot = {}, excerpts } = this.data;
@@ -53,6 +68,7 @@ export default class ArticleTool {
       <div class="article-card">
         <p class="article-card-meta">${escapeHtml([snapshot.work, snapshot.author].filter(Boolean).join(' · '))}</p>
         <p class="article-card-title">${escapeHtml(snapshot.title || 'Untitled')}</p>
+        ${snapshot.dek ? `<p class="article-card-summary">${escapeHtml(snapshot.dek)}</p>` : ''}
         <div class="article-excerpts">${choices
           .map(
             (excerpt, i) => `
@@ -65,7 +81,7 @@ export default class ArticleTool {
             ? ''
             : `<textarea class="article-new-excerpt" rows="2" placeholder="Add an excerpt"></textarea>
           <p class="article-actions"><button type="button" class="link-button article-add">+ add excerpt</button>
-            · <button type="button" class="link-button article-change">choose a different article</button></p>`
+            · <button type="button" class="link-button article-change">choose a different link</button></p>`
         }
       </div>`;
     this.choices = choices;

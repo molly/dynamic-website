@@ -2,6 +2,7 @@ import * as cheerio from 'cheerio';
 import EditorJSHtml from 'editorjs-html';
 import {
   RELATED_POPULATE,
+  currentArticleEntry,
   loadPostContext,
   preparePostForDisplay,
 } from '../backend/helpers/postContext.js';
@@ -105,18 +106,19 @@ const getEntryPlaintext = (entry) => {
 
 /**
  * The one article a post's quotes come from, if it links to exactly one: through an article card
- * or as a related post.
+ * (a reading entry or one of your own posts) or as a related post.
  * @param {Object} entry
- * @param {{shortform?: Object}} context
+ * @param {{shortform?: Object, ownPosts?: Object}} context
  * @returns {?string}
  */
-export function quoteSource(entry, { shortform = {} } = {}) {
+export function quoteSource(entry, context = {}) {
   const hrefs = new Set([
     ...(entry.post?.blocks || [])
       .filter((block) => block.type === 'article')
       .map(
         (block) =>
-          (shortform[String(block.data.ref)] || block.data.snapshot)?.href,
+          (currentArticleEntry(block.data, context) || block.data.snapshot)
+            ?.href,
       ),
     ...(entry.relatedPosts || [])
       .filter((related) => related.model === 'ShortformEntry')
