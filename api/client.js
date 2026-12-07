@@ -87,46 +87,42 @@ export const getPaginatedAndFilteredFromDb = async (
   const sortOrder = req.query.order && req.query.order === 'reverse' ? 1 : -1;
   const query = await makeQuery(req);
 
-  try {
-    const documentsCollection = getDocumentsCollection(collection);
+  const documentsCollection = getDocumentsCollection(collection);
 
-    const cursor = documentsCollection.find(query);
+  const cursor = documentsCollection.find(query);
 
-    // Sort, paginate
-    cursor.sort({ [dateKey]: sortOrder });
-    if (start) {
-      cursor.skip(start);
-    }
-    cursor.limit(limit);
-
-    const [entries, totalFilteredResults, tags, allTags] = await Promise.all([
-      cursor.lean(),
-      documentsCollection.countDocuments(query),
-      getAllTags(),
-      getTagsByFrequency(collection),
-    ]);
-
-    // Each entry's tags, by value, from the cached tags
-    const tagsById = new Map(tags.map((tag) => [tag._id.toString(), tag]));
-    const results = entries.map((entry) => ({
-      ...entry,
-      tags: (entry.tags || [])
-        .map((id) => tagsById.get(id.toString()))
-        .filter(Boolean)
-        .sort((a, b) => a.value.localeCompare(b.value)),
-    }));
-
-    return {
-      currentPage: page,
-      pageSize: limit,
-      results: formatResults(results, {}),
-      totalPages: Math.ceil(totalFilteredResults / limit),
-      totalResults: totalFilteredResults,
-      allTags,
-    };
-  } catch (err) {
-    console.log(err);
+  // Sort, paginate
+  cursor.sort({ [dateKey]: sortOrder });
+  if (start) {
+    cursor.skip(start);
   }
+  cursor.limit(limit);
+
+  const [entries, totalFilteredResults, tags, allTags] = await Promise.all([
+    cursor.lean(),
+    documentsCollection.countDocuments(query),
+    getAllTags(),
+    getTagsByFrequency(collection),
+  ]);
+
+  // Each entry's tags, by value, from the cached tags
+  const tagsById = new Map(tags.map((tag) => [tag._id.toString(), tag]));
+  const results = entries.map((entry) => ({
+    ...entry,
+    tags: (entry.tags || [])
+      .map((id) => tagsById.get(id.toString()))
+      .filter(Boolean)
+      .sort((a, b) => a.value.localeCompare(b.value)),
+  }));
+
+  return {
+    currentPage: page,
+    pageSize: limit,
+    results: formatResults(results, {}),
+    totalPages: Math.ceil(totalFilteredResults / limit),
+    totalResults: totalFilteredResults,
+    allTags,
+  };
 };
 
 const formatBookResults = (results) =>
@@ -155,100 +151,92 @@ export const getPaginatedAndFilteredBooksFromDb = async (
     addedFilters.push({ $match: { fiction: false } });
   }
 
-  try {
-    const documentsCollection = getDocumentsCollection(collection);
+  const documentsCollection = getDocumentsCollection(collection);
 
-    const resultsQuery = documentsCollection
-      .aggregate([
-        { $match: query },
-        ...addedFilters,
-        {
-          $addFields: {
-            sortValue: { $ifNull: ['$completed', '$started'] },
-            statusPriority: {
-              $cond: {
-                if: { $eq: ['$status', 'currentlyReading'] },
-                then: 1,
-                else: 0,
-              },
+  const resultsQuery = documentsCollection
+    .aggregate([
+      { $match: query },
+      ...addedFilters,
+      {
+        $addFields: {
+          sortValue: { $ifNull: ['$completed', '$started'] },
+          statusPriority: {
+            $cond: {
+              if: { $eq: ['$status', 'currentlyReading'] },
+              then: 1,
+              else: 0,
             },
           },
         },
-        // Use $facet to run multiple pipelines
-        {
-          $facet: {
-            metadata: [
-              // Pipeline to count total results after filtering
-              { $count: 'total' },
-            ],
-            data: [
-              // Pipeline to sort and paginate the results
-              {
-                $sort: {
-                  sortValue: sortOrder,
-                  statusPriority: sortOrder,
-                  createdAt: sortOrder,
-                  entryAdded: sortOrder,
-                },
+      },
+      // Use $facet to run multiple pipelines
+      {
+        $facet: {
+          metadata: [
+            // Pipeline to count total results after filtering
+            { $count: 'total' },
+          ],
+          data: [
+            // Pipeline to sort and paginate the results
+            {
+              $sort: {
+                sortValue: sortOrder,
+                statusPriority: sortOrder,
+                createdAt: sortOrder,
+                entryAdded: sortOrder,
               },
-              { $skip: start || 0 },
-              { $limit: limit },
-            ],
-          },
+            },
+            { $skip: start || 0 },
+            { $limit: limit },
+          ],
         },
-        // Unwind the metadata facet and handle cases where no documents are matched
-        {
-          $unwind: {
-            path: '$metadata',
-            preserveNullAndEmptyArrays: true,
-          },
+      },
+      // Unwind the metadata facet and handle cases where no documents are matched
+      {
+        $unwind: {
+          path: '$metadata',
+          preserveNullAndEmptyArrays: true,
         },
-      ])
-      .exec();
-    const [queryResult, bookTags, allTags] = await Promise.all([
-      resultsQuery,
-      getAllTags({ book: true }),
-      getTagsByFrequency('total', { book: true }),
-    ]);
+      },
+    ])
+    .exec();
+  const [queryResult, bookTags, allTags] = await Promise.all([
+    resultsQuery,
+    getAllTags({ book: true }),
+    getTagsByFrequency('total', { book: true }),
+  ]);
 
-    const totalFilteredResults = queryResult[0]?.metadata?.total || 0;
+  const totalFilteredResults = queryResult[0]?.metadata?.total || 0;
 
-    // Hydrate tags
-    const allTagsMap = makeTagMap(bookTags);
-    const results = (queryResult[0]?.data || []).map((result) => {
-      return {
-        ...result,
-        tags: result.tags
-          .map((tagId) => {
-            return allTagsMap[tagId.toString()];
-          })
-          .filter(Boolean)
-          .sort((a, b) => a.text.localeCompare(b.text)),
-      };
-    });
-
+  // Hydrate tags
+  const allTagsMap = makeTagMap(bookTags);
+  const results = (queryResult[0]?.data || []).map((result) => {
     return {
-      currentPage: page,
-      pageSize: limit,
-      results: formatBookResults(results, {}),
-      totalPages: Math.ceil(totalFilteredResults / limit),
-      totalResults: totalFilteredResults,
-      allTags,
+      ...result,
+      tags: result.tags
+        .map((tagId) => {
+          return allTagsMap[tagId.toString()];
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.text.localeCompare(b.text)),
     };
-  } catch (err) {
-    console.log(err);
-  }
+  });
+
+  return {
+    currentPage: page,
+    pageSize: limit,
+    results: formatBookResults(results, {}),
+    totalPages: Math.ceil(totalFilteredResults / limit),
+    totalResults: totalFilteredResults,
+    allTags,
+  };
 };
 
 export const getLandingPageEntriesFromDb = async () => {
-  try {
-    const mostRecentShortform = await ShortformEntry.findOne({}).sort({
-      started: -1,
-    });
-    return { mostRecentShortform };
-  } catch (err) {
-    console.log(err);
-  }
+  const mostRecentShortform = await ShortformEntry.findOne({}).sort({
+    started: -1,
+  });
+  return { mostRecentShortform };
 };
 
 export const getRssReadingFromDb = async () => {
@@ -259,65 +247,61 @@ export const getRssReadingFromDb = async () => {
   ]);
   const articleTagMap = makeTagMap(articleTags);
   const bookTagMap = makeTagMap(bookTags);
-  try {
-    // Get entries
-    const entries = await ShortformEntry.aggregate([
-      // Get recent articles from 'shortform'
-      {
-        $addFields: {
-          sortValue: '$entryAdded', // Ensure consistent sorting key
-          type: { $literal: 'article' }, // Identify source
-        },
+  // Get entries
+  const entries = await ShortformEntry.aggregate([
+    // Get recent articles from 'shortform'
+    {
+      $addFields: {
+        sortValue: '$entryAdded', // Ensure consistent sorting key
+        type: { $literal: 'article' }, // Identify source
       },
-      { $sort: { entryAdded: -1 } },
-      { $limit: limit },
+    },
+    { $sort: { entryAdded: -1 } },
+    { $limit: limit },
 
-      // Union with books collection
-      {
-        $unionWith: {
-          coll: 'books',
-          pipeline: [
-            {
-              $addFields: {
-                sortValue: {
-                  $dateFromString: {
-                    dateString: { $ifNull: ['$completed', '$started'] }, // Convert string to Date
-                    format: '%Y-%m-%d',
-                  },
+    // Union with books collection
+    {
+      $unionWith: {
+        coll: 'books',
+        pipeline: [
+          {
+            $addFields: {
+              sortValue: {
+                $dateFromString: {
+                  dateString: { $ifNull: ['$completed', '$started'] }, // Convert string to Date
+                  format: '%Y-%m-%d',
                 },
-                type: { $literal: 'book' }, // Identify source
               },
+              type: { $literal: 'book' }, // Identify source
             },
-            { $sort: { sortValue: -1 } },
-            { $limit: limit },
-          ],
-        },
+          },
+          { $sort: { sortValue: -1 } },
+          { $limit: limit },
+        ],
       },
+    },
 
-      // Sort combined results and take top [limit]
-      {
-        $sort: { sortValue: -1 },
-      },
-      { $limit: limit },
-    ]).exec();
+    // Sort combined results and take top [limit]
+    {
+      $sort: { sortValue: -1 },
+    },
+    { $limit: limit },
+  ]).exec();
 
-    // Preprocess
-    for (const article of entries) {
-      const formattedDates = formatArticleDate(article);
-      if (article.type === 'article') {
-        article.tags = article.tags.map((tagId) => {
-          return articleTagMap[tagId.toString()];
-        });
-      } else if (article.type === 'book') {
-        article.tags = article.tags.map((tagId) => {
-          return bookTagMap[tagId.toString()];
-        });
-      }
-      Object.assign(article, formattedDates);
+  // Preprocess
+  for (const article of entries) {
+    const formattedDates = formatArticleDate(article);
+    if (article.type === 'article') {
+      article.tags = article.tags.map((tagId) => {
+        return articleTagMap[tagId.toString()];
+      });
+    } else if (article.type === 'book') {
+      article.tags = article.tags.map((tagId) => {
+        return bookTagMap[tagId.toString()];
+      });
     }
-
-    return entries;
-  } catch (err) {
-    console.log(err);
+    Object.assign(article, formattedDates);
   }
+
+  return entries;
 };

@@ -1,0 +1,22 @@
+extends ../templates/site.pug
+
+//- Server error, for any page the dynamic site serves.
+
+block vars
+  - var htmlClass = 'status-page'
+
+block head
+  include ../templates/titleAndDescription.pug
+  +titleAndDescription('Something went wrong', 'This page couldn’t be loaded.')
+  meta(name="robots", content="noindex")
+
+block body
+  main#main.site-main.status-main
+    p.entity-type-label 500
+    h1.list-title Something went wrong
+    p.list-intro This page couldn’t be loaded. Please try again in a moment.
+    ul.status-links
+      li #[a(href="/") Home]
+      li #[a(href="/feed") Feed]
+      li #[a(href="/work") Work]
+      li #[a(href="/about") About]

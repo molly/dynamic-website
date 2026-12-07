@@ -24,16 +24,12 @@ router.get('/login', (req, res) => {
 
 // "← all posts" goes back to the page of the feed the post is on (a new post is on the first)
 router.get(
-  '/editor/?:slug?',
+  '/editor{/:slug}',
   authenticated({ redirectTo: '/micro/login' }),
-  async (req, res, next) => {
-    try {
-      res.render('micro/editor.pug', {
-        feedHref: await feedHrefFor(req.params.slug),
-      });
-    } catch (err) {
-      next(err);
-    }
+  async (req, res) => {
+    res.render('micro/editor.pug', {
+      feedHref: await feedHrefFor(req.params.slug),
+    });
   },
 );
 

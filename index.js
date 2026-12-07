@@ -16,6 +16,7 @@ import LocalStrategy from 'passport-local';
 import User from './backend/models/user.model.js';
 import { toISOWithoutMillis, webmentionTimestamp } from './pug/js/toISO.js';
 import { siteLocals } from './api/helpers/siteLocals.js';
+import logger from './backend/winston.js';
 
 const PORT = process.env.PORT || 5001;
 
@@ -61,9 +62,31 @@ app.use('/dynamic-api', backendRouter);
 app.use('/', frontendRouter);
 app.use('/webmention', webmentionRouter);
 
+// Errors from any route, including rejected promises from async handlers (Express 5 passes those
+// here). API callers get JSON; everyone else gets the error page.
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  logger.error(`${req.method} ${req.originalUrl} failed`, err);
+  if (res.headersSent) {
+    return next(err);
+  }
+  const status = err.status || err.statusCode || 500;
+  if (
+    req.path.startsWith('/dynamic-api') ||
+    req.path.startsWith('/webmention')
+  ) {
+    res.status(status).json({
+      error: status < 500 ? err.message : 'Internal server error',
+    });
+  } else {
+    res.status(status).render(status === 404 ? '404.pug' : '500.pug');
+  }
+});
+
 db.initialize().then(() => {
+  let server;
   if (process.argv[2] === 'prod') {
-    https
+    server = https
       .createServer(
         {
           key: fs.readFileSync(
@@ -80,8 +103,14 @@ db.initialize().then(() => {
       )
       .listen(PORT);
   } else {
-    app.listen(PORT);
+    server = app.listen(PORT);
   }
 
-  process.on('SIGINT', db.gracefulClose).on('SIGTERM', db.gracefulClose);
+  // Stop taking new requests and let the ones in progress finish before closing the database, so
+  // a restart doesn't fail requests partway through.
+  const shutdown = () => {
+    server.close(() => db.gracefulClose());
+    server.closeIdleConnections();
+  };
+  process.on('SIGINT', shutdown).on('SIGTERM', shutdown);
 });
