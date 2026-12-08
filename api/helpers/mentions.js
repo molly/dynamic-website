@@ -30,6 +30,18 @@ export function collectMentionIds(posts) {
 }
 
 /**
+ * Ids of every entity a post mentions, in its text or its updates. Stored on the post as
+ * `mentions`, so entity pages can find the posts that mention them.
+ * @param {{post?: {blocks: Object[]}, updates?: {body: {blocks: Object[]}}[]}} micro
+ * @returns {string[]}
+ */
+export const postMentionIds = (micro) =>
+  collectMentionIds([
+    micro.post,
+    ...(micro.updates || []).map((update) => update.body),
+  ]);
+
+/**
  * Ids of the entities among a document block's senders and recipients, including documents
  * inside comparisons. They're shown as mentions of those entities.
  * @param {Object[]} [blocks]

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { postMentionIds } from '../../../api/helpers/mentions.js';
 import {
   MENTION_NETWORKS,
   NETWORKS,
@@ -106,8 +107,25 @@ export const MicroEntrySchema = new mongoose.Schema(
       mastodon: ThreadSchema,
       twitter: ThreadSchema,
     },
+    // Entities mentioned in the post or its updates, worked out from them on save, so entity
+    // pages can list the posts that mention them.
+    mentions: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Entity',
+      },
+    ],
     _id: { type: mongoose.Schema.Types.ObjectId, required: true },
     deletedAt: Date,
   },
   { timestamps: true },
 );
+MicroEntrySchema.index({ mentions: 1 });
+
+// Only when the text changed, so saving a post loaded without its text can't clear its mentions.
+// Here in the schema so every copy of the model (the job queue registers its own) keeps them.
+MicroEntrySchema.pre('validate', function () {
+  if (this.isNew || this.isModified('post') || this.isModified('updates')) {
+    this.mentions = postMentionIds(this);
+  }
+});

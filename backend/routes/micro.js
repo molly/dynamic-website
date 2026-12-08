@@ -131,7 +131,9 @@ router.post(
 
       Object.keys(fields)
         .filter(
-          (key) => !['_id', 'createdAt', 'updatedAt', '__v'].includes(key),
+          // mentions is worked out from the post when it's saved
+          (key) =>
+            !['_id', 'createdAt', 'updatedAt', '__v', 'mentions'].includes(key),
         )
         .forEach((key) => {
           if (fields[key] === null) {

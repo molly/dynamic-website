@@ -1,6 +1,8 @@
 import * as cheerio from 'cheerio';
+import mongoose from 'mongoose';
 
 import { fieldsFor } from '../../api/helpers/entityFields.js';
+import { postMentionIds } from '../../api/helpers/mentions.js';
 import { Entity, EntityRelation } from '../models/entity.model.js';
 import {
   PRESS_ENTITY_FIELDS,
@@ -126,6 +128,10 @@ async function replaceInPosts(id, into) {
       }
     }
     if (Object.keys(set).length) {
+      // The post's stored mentions follow its new text
+      set.mentions = postMentionIds({ ...post, ...set }).map(
+        (mentionId) => new mongoose.Types.ObjectId(mentionId),
+      );
       // Straight to the collection: saving through the model would resend webmentions
       await MicroEntry.collection.updateOne({ _id: post._id }, { $set: set });
       changed++;

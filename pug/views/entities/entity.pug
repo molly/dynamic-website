@@ -36,10 +36,13 @@ mixin entryList(years)
     p.entity-year #{group.year}
     ul.entity-entries
       each row in group.rows
-        li
+        //- An entry listed only because its post mentions the entity, not one about it
+        li(class=row.mentioned ? 'entity-entry-mentioned' : null)
           time.entity-entry-date(datetime=row.iso, data-local="monthDay") #{row.date}
           +siteIcon(row.icon)
           a.entity-entry-label(href=row.href, class=row.italic ? 'italic' : null) #{row.label}
+          if row.mentioned
+            span.entity-note-inline mentioned
 
 block body
   main#main.site-main

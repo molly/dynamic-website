@@ -3,6 +3,7 @@ import {
   mentionMarkup,
   mentionSignature,
   parseLegacyMentions,
+  postMentionIds,
   replaceLegacyMentions,
 } from '../../../api/helpers/mentions';
 import {
@@ -42,6 +43,34 @@ describe('collectMentionIds', () => {
         { blocks: [] },
       ]),
     ).toEqual([ID]);
+  });
+});
+
+describe('postMentionIds', () => {
+  const OTHER = '6aee86c409915a4eb9fee9a8';
+  it('finds mentions in a post and its updates', () => {
+    expect(
+      postMentionIds({
+        post: { blocks: [{ type: 'paragraph', data: { text: POST_TEXT } }] },
+        updates: [
+          {
+            kind: 'update',
+            body: {
+              blocks: [
+                {
+                  type: 'paragraph',
+                  data: { text: mentionMarkup(OTHER, 'Someone') },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    ).toEqual([ID, OTHER]);
+  });
+
+  it('finds none in a post without text, such as a deleted one', () => {
+    expect(postMentionIds({})).toEqual([]);
   });
 });
 

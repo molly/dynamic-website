@@ -22,7 +22,11 @@ import MicroEntry from '../models/micro/microEntry.model.js';
 import { Tag } from '../models/tag.model.js';
 import { Thread } from '../models/thread.model.js';
 import { ENTITY_SUMMARY_FIELDS, relationsFor } from './entities.js';
-import { countEntityEntries, entityEntriesQuery } from './entityEntries.js';
+import {
+  countEntityEntries,
+  entityEntriesQuery,
+  onlyMentions,
+} from './entityEntries.js';
 import {
   FEED_ENTRY_LABEL_POPULATE,
   feedEntryHref,
@@ -73,8 +77,10 @@ const dt = (date) => DateTime.fromJSDate(new Date(date), { zone: ZONE });
  * An entry as a row: "Oct 30  [icon]  label", grouped under its year. Newsletter issues and
  * articles are titles, so they're in italics.
  * @param {Object} entry Populated with FEED_ENTRY_LABEL_POPULATE
+ * @param {{mentioned?: boolean}} [options] mentioned: it's listed only because its post mentions
+ *   the entity
  */
-export function entryRow(entry) {
+export function entryRow(entry, { mentioned = false } = {}) {
   const kind = ENTRY_KINDS.find((k) => k.match(entry)) || ENTRY_KINDS[0];
   const date = dt(entry.createdAt);
   return {
@@ -87,6 +93,7 @@ export function entryRow(entry) {
     label: labelFeedEntry(entry).label,
     href: feedEntryHref(entry),
     italic: ['newsletter', 'reading'].includes(kind.value),
+    mentioned,
   };
 }
 
@@ -371,12 +378,16 @@ export async function loadEntityPage(type, slug, { filter, all = false } = {}) {
   if (!entity) {
     return null;
   }
-  // Press it wrote, hosted or was in (PressEntry.authors, people) lists the press's feed entry
-  const pressIds = await PressEntry.distinct('_id', {
-    $or: PRESS_ENTITY_FIELDS.map((field) => ({ [field]: entity._id })),
-  });
+  // Press it wrote, hosted or was in (PressEntry.authors, people) lists the press's feed entry, and
+  // so does a post that mentions it
+  const [pressIds, microIds] = await Promise.all([
+    PressEntry.distinct('_id', {
+      $or: PRESS_ENTITY_FIELDS.map((field) => ({ [field]: entity._id })),
+    }),
+    MicroEntry.distinct('_id', { mentions: entity._id, deletedAt: null }),
+  ]);
   const [entries, relations, tag] = await Promise.all([
-    FeedEntry.find(entityEntriesQuery(entity, { pressIds }))
+    FeedEntry.find(entityEntriesQuery(entity, { pressIds, microIds }))
       .sort({ createdAt: -1 })
       .populate(FEED_ENTRY_LABEL_POPULATE)
       .lean()
@@ -395,7 +406,9 @@ export async function loadEntityPage(type, slug, { filter, all = false } = {}) {
     loadArchives([entity.complaint?.pdfUrl].filter(Boolean)),
   ]);
 
-  const rows = entries.map(entryRow);
+  const rows = entries.map((entry) =>
+    entryRow(entry, { mentioned: onlyMentions(entry, entity, pressIds) }),
+  );
   const kinds = ENTRY_KINDS.map((kind) => ({
     ...kind,
     count: rows.filter((row) => row.kind === kind.value).length,
@@ -453,7 +466,7 @@ export async function loadEntityIndex(type) {
     .lean();
   const tags = entities.map((e) => e.tag).filter(Boolean);
   // Press these entities wrote, hosted or were in, by press id: their feed entries count for them
-  // too
+  // too, as do those of posts mentioning them
   const entityIds = entities.map((e) => e._id);
   const press = await PressEntry.find(
     {
@@ -469,6 +482,12 @@ export async function loadEntityIndex(type) {
       PRESS_ENTITY_FIELDS.flatMap((field) => p[field] || []),
     ]),
   );
+  // Posts mentioning these entities, by post id: their feed entries count for them too
+  const posts = await MicroEntry.find(
+    { mentions: { $in: entityIds }, deletedAt: null },
+    'mentions',
+  ).lean();
+  const mentionsByPost = new Map(posts.map((p) => [idOf(p), p.mentions]));
   const entries = await FeedEntry.find(
     {
       deletedAt: null,
@@ -476,15 +495,17 @@ export async function loadEntityIndex(type) {
         { about: { $in: entities.map((e) => e._id) } },
         ...(tags.length ? [{ tags: { $in: tags } }] : []),
         ...(press.length ? [{ press: { $in: press.map((p) => p._id) } }] : []),
+        ...(posts.length ? [{ micro: { $in: posts.map((p) => p._id) } }] : []),
       ],
     },
-    'about tags press',
+    'about tags press micro',
   ).lean();
   const counts = countEntityEntries(
     entities,
     entries.map((entry) => ({
       ...entry,
       people: entry.press ? peopleByPress.get(idOf(entry.press)) : [],
+      mentions: entry.micro ? mentionsByPost.get(idOf(entry.micro)) : [],
     })),
   );
   return entities.map((entity) => ({
@@ -495,4 +516,4 @@ export async function loadEntityIndex(type) {
   }));
 }
 
-export { countEntityEntries, entityEntriesQuery };
+export { countEntityEntries, entityEntriesQuery, onlyMentions };

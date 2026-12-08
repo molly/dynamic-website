@@ -2755,6 +2755,12 @@ a.mention-name {
   padding: 0.35rem 0;
 }
 
+/* Listed only because the post mentions the entity: a note after the label */
+.entity-entries li.entity-entry-mentioned {
+  grid-template-columns: 6rem 1.2rem minmax(0, 1fr) auto;
+  gap: 0.25rem 0.5rem;
+}
+
 .entity-entry-date {
   color: var(--text-muted);
   font-family: var(--mono);
@@ -2930,6 +2936,10 @@ a.mention-name {
 
   .entity-entries li {
     grid-template-columns: 4.5rem 1.2rem minmax(0, 1fr);
+  }
+
+  .entity-entries li.entity-entry-mentioned {
+    grid-template-columns: 4.5rem 1.2rem minmax(0, 1fr) auto;
   }
 
   .thread-box-members li {

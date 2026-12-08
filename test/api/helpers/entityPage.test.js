@@ -9,6 +9,7 @@ import {
   currentMembers,
   entityEntriesQuery,
   entryRow,
+  onlyMentions,
   relationSections,
 } from '../../../backend/helpers/entityPage';
 
@@ -139,6 +140,22 @@ describe('entity pages', () => {
     expect(entityEntriesQuery({ _id: 'e2' }, { pressIds: ['p1'] }).$or).toEqual(
       [{ about: 'e2' }, { press: { $in: ['p1'] } }],
     );
+    // And posts that mention it
+    expect(entityEntriesQuery({ _id: 'e2' }, { microIds: ['m1'] }).$or).toEqual(
+      [{ about: 'e2' }, { micro: { $in: ['m1'] } }],
+    );
+  });
+
+  it('notes entries listed only because their post mentions the entity', () => {
+    const entity = { _id: 'coinbase', tag: 'tag-coinbase' };
+    expect(onlyMentions({ about: [], tags: [] }, entity)).toBe(true);
+    expect(onlyMentions({ about: [{ _id: 'coinbase' }] }, entity)).toBe(false);
+    expect(onlyMentions({ tags: [{ _id: 'tag-coinbase' }] }, entity)).toBe(
+      false,
+    );
+    expect(onlyMentions({ press: { _id: 'p1' } }, entity, ['p1'])).toBe(false);
+    expect(onlyMentions({ press: { _id: 'p2' } }, entity, ['p1'])).toBe(true);
+    expect(onlyMentions({ tags: ['tag-coinbase'] }, { _id: 'x' })).toBe(true);
   });
 
   it('counts an entry once, whether it’s about the entity, tagged, or both', () => {
@@ -151,10 +168,12 @@ describe('entity pages', () => {
         { about: [], tags: ['tag-other'] },
         { about: ['grewal'], tags: [], people: ['grewal'] }, // Both
         { about: [], tags: [], people: ['grewal'] }, // In a talk
+        { about: ['coinbase'], mentions: ['coinbase'] }, // Both
+        { about: [], mentions: ['grewal'] }, // Mentioned in a post
       ],
     );
-    expect(counts.get('coinbase')).toBe(3);
-    expect(counts.get('grewal')).toBe(3);
+    expect(counts.get('coinbase')).toBe(4);
+    expect(counts.get('grewal')).toBe(4);
   });
 
   it('lists a committee’s current members, with their seats first', () => {
