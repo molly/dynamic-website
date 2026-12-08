@@ -28,7 +28,9 @@ export const tagText = (tag) =>
 
 /**
  * Each tag with its count, whether it's chosen, its share of the most used tag's count (for bars),
- * and a link to the list with it added or, when chosen, taken away.
+ * and a link to the list filtered by it alone or, when chosen, by no tag. Lists filter by one tag
+ * at a time: links that added tags gave crawlers endless combinations to request, none of them
+ * cached (see frontend/routes/listUrl.js).
  * @param {Object[]} allTags Tags, most used first
  * @param {string[]} chosen Values of the chosen tags
  * @param {{count: (tag: Object) => number, href: (tags: string[]) => string}} options
@@ -46,11 +48,7 @@ export function tagChips(allTags, chosen, { count, href }) {
       count: counts[index],
       share: counts[index] / most,
       current,
-      href: href(
-        current
-          ? chosen.filter((value) => value !== tag.value)
-          : [...chosen, tag.value],
-      ),
+      href: href(current ? [] : [tag.value]),
     };
   });
 }

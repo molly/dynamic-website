@@ -17,6 +17,7 @@ import {
 } from '../../api/helpers/readingList.js';
 import { loadArchives } from '../../backend/helpers/postContext.js';
 import getLandingPageSummary from '../../data/filter/landing.js';
+import { checkListPage, checkListUrl, pageParam } from './listUrl.js';
 
 const router = express.Router();
 
@@ -36,8 +37,21 @@ router.get('/', async (req, res) => {
 });
 
 router.get('/shortform', async (req, res) => {
-  const results = await getPaginatedAndFilteredFromDb('shortform', req);
   const query = readingQuery(req.query);
+  const page = pageParam(req.query.page);
+  if (
+    !(await checkListUrl(req, res, {
+      tags: query.tags,
+      page,
+      href: shortformHref({ ...query, page }),
+    }))
+  ) {
+    return;
+  }
+  const results = await getPaginatedAndFilteredFromDb('shortform', req);
+  if (!checkListPage(res, page, results.totalPages)) {
+    return;
+  }
   const archived = await loadArchives(results.results.map((a) => a.href));
   const href = (filters) => shortformHref({ ...query, ...filters });
   res.render('shortform.pug', {
@@ -62,10 +76,24 @@ router.get('/shortform', async (req, res) => {
 });
 
 router.get('/books', async (req, res) => {
+  const query = readingQuery(req.query);
+  const page = pageParam(req.query.page);
+  if (
+    !(await checkListUrl(req, res, {
+      tags: query.tags,
+      page,
+      href: booksHref({ ...query, page }),
+      book: true,
+    }))
+  ) {
+    return;
+  }
   const results = await getPaginatedAndFilteredBooksFromDb('books', req, {
     default: 10,
   });
-  const query = readingQuery(req.query);
+  if (!checkListPage(res, page, results.totalPages)) {
+    return;
+  }
   const href = (filters) => booksHref({ ...query, ...filters });
   res.render('books.pug', {
     query,

@@ -19,7 +19,7 @@ describe('press page', () => {
     );
   });
 
-  it('shows the most used tags, chosen ones always, and toggles each', () => {
+  it('shows the most used tags, chosen ones always, each linking to it alone', () => {
     const tag = (value, count) => ({
       value,
       text: value,
@@ -39,7 +39,7 @@ describe('press page', () => {
     expect(shown[0]).toMatchObject({
       count: 12,
       current: false,
-      href: '/press?tags=t11-t0',
+      href: '/press?tags=t0',
     });
     expect(shown.at(-1)).toMatchObject({ current: true, href: '/press' });
   });

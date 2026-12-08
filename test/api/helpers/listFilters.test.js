@@ -21,7 +21,7 @@ describe('list filters', () => {
     expect(listHref('/press', { tags: [], page: 3 })).toBe('/press?page=3');
   });
 
-  it('gives each tag its count, its share of the most used, and a link that toggles it', () => {
+  it('gives each tag its count, its share of the most used, and a link to it alone, or to none when chosen', () => {
     const allTags = [
       { value: 'a', text: 'A', n: 10 },
       { value: 'b', text: 'B', n: 5 },
@@ -38,7 +38,7 @@ describe('list filters', () => {
         count: 10,
         share: 1,
         current: false,
-        href: '/x?tags=b-a',
+        href: '/x?tags=a',
       },
       {
         value: 'b',
@@ -54,7 +54,7 @@ describe('list filters', () => {
         count: 0,
         share: 0,
         current: false,
-        href: '/x?tags=b-c',
+        href: '/x?tags=c',
       },
     ]);
   });

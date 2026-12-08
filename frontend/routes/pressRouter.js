@@ -12,16 +12,30 @@ import { drewOnLinks } from '../../backend/helpers/feedMeta.js';
 import { pressAuthorHtml } from '../../backend/helpers/mentionMarkup.js';
 import { loadArchives } from '../../backend/helpers/postContext.js';
 import { Entity } from '../../backend/models/entity.model.js';
+import { checkListPage, checkListUrl, pageParam } from './listUrl.js';
 
 const router = express.Router();
 
 router.get('/', async (req, res) => {
-  const results = await getPaginatedAndFilteredFromDb('press', req);
   const query = {
-    tags: req.query.tags ? req.query.tags.split('-') : [],
-    search: req.query.search || '',
+    tags: req.query.tags ? String(req.query.tags).split('-') : [],
+    search: req.query.search ? String(req.query.search) : '',
     order: req.query.order === 'reverse' ? 'reverse' : '',
   };
+  const page = pageParam(req.query.page);
+  if (
+    !(await checkListUrl(req, res, {
+      tags: query.tags,
+      page,
+      href: pressHref({ ...query, page }),
+    }))
+  ) {
+    return;
+  }
+  const results = await getPaginatedAndFilteredFromDb('press', req);
+  if (!checkListPage(res, page, results.totalPages)) {
+    return;
+  }
   const archived = await loadArchives(results.results.map((a) => a.href));
   // Author entities, linked in place of the author as written
   const authorIds = results.results.flatMap((a) => a.authors || []);
@@ -43,7 +57,6 @@ router.get('/', async (req, res) => {
       ? drewOnById.get(String(article.drewOn._id ?? article.drewOn)) || null
       : null;
   }
-  const page = results.currentPage;
   res.render('press.pug', {
     query,
     months: groupPressByMonth(results.results),
