@@ -5,6 +5,7 @@ import { rateLimit } from 'express-rate-limit';
 import mongoose from 'mongoose';
 import { makeExternalRequestConfig } from '../../jobQueue/requestConfig.js';
 import { parseWebmentionSource } from '../helpers/parseWebmention.js';
+import { isOwnSite, postSlugFromTarget } from '../helpers/webmentionPolicy.js';
 import db from '../models/db.js';
 import MicroEntry from '../models/micro/microEntry.model.js';
 import { Webmention } from '../models/webmention.model.js';
@@ -19,6 +20,19 @@ const ACCEPTED_TARGET_HOSTNAMES = ['www.mollywhite.net', 'mollywhite.net'];
 
 router.use(express.json());
 router.use(express.urlencoded({ extended: true }));
+
+// Why a webmention will be ignored, or null if it's one to keep: only mentions of a post that
+// exists, from somewhere other than my own sites.
+const ignoreReason = async (source, target) => {
+  if (isOwnSite(source)) {
+    return 'Webmentions from this site are not accepted.';
+  }
+  const slug = postSlugFromTarget(target);
+  if (!slug || !(await MicroEntry.exists({ slug, deletedAt: null }))) {
+    return 'Target is not a post that accepts webmentions.';
+  }
+  return null;
+};
 
 router.post('/', async (req, res) => {
   if (!req.body || !req.body['source'] || !req.body['target']) {
@@ -70,6 +84,11 @@ router.post('/', async (req, res) => {
     res.status(400).json({ error: 'Target URL should be on mollywhite.net.' });
     return;
   }
+  const ignored = await ignoreReason(source, target);
+  if (ignored) {
+    res.status(400).json({ error: ignored });
+    return;
+  }
 
   // Initial validation passed, add this to the queue for processing and send 202
   logger.info('Received webmention', req.body);
@@ -108,8 +127,10 @@ router.post('/manual', limiter, async (req, res) => {
   }
   const url = req.body['source'];
   let parsedUrl;
+  let target;
   try {
     parsedUrl = new URL(url);
+    target = new URL(req.body['target']);
   } catch (err) {
     res.status(400).json({ error: 'URL is invalid.' });
     return;
@@ -118,6 +139,11 @@ router.post('/manual', limiter, async (req, res) => {
     res.status(400).json({
       error: "URL doesn't have a valid protocol (http or https).",
     });
+    return;
+  }
+  const ignored = await ignoreReason(parsedUrl, target);
+  if (ignored) {
+    res.status(400).json({ error: ignored });
     return;
   }
 
@@ -135,17 +161,15 @@ router.post('/manual', limiter, async (req, res) => {
     });
     const webmentionResult = await webmention.save();
 
-    const target = new URL(req.body.target);
-    if (target.pathname.startsWith('/micro/entry')) {
-      const slug = target.pathname.split('/')[3];
-      const relatedEntry = await MicroEntry.findOne({ slug });
-      if (relatedEntry) {
-        if (!relatedEntry.webmentions) {
-          relatedEntry.webmentions = [];
-        }
-        relatedEntry.webmentions.push(webmentionResult._id);
-        await relatedEntry.save();
+    const relatedEntry = await MicroEntry.findOne({
+      slug: postSlugFromTarget(target),
+    });
+    if (relatedEntry) {
+      if (!relatedEntry.webmentions) {
+        relatedEntry.webmentions = [];
       }
+      relatedEntry.webmentions.push(webmentionResult._id);
+      await relatedEntry.save();
     }
     res.status(200).send();
   } catch (err) {
