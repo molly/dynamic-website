@@ -370,12 +370,6 @@ mark {
   font-weight: 600;
 }
 
-.site-menu-here-note {
-  color: var(--accent);
-  font-family: var(--mono);
-  font-size: 0.65rem;
-}
-
 @media (max-width: 639.98px) {
   .site-menu {
     grid-template-columns: minmax(0, 1fr);

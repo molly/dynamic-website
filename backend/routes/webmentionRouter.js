@@ -1,10 +1,14 @@
 import axios from 'axios';
 import { Queue } from 'bullmq';
 import express from 'express';
-import { rateLimit } from 'express-rate-limit';
 import mongoose from 'mongoose';
 import { makeExternalRequestConfig } from '../../jobQueue/requestConfig.js';
 import { parseWebmentionSource } from '../helpers/parseWebmention.js';
+import {
+  manualWebmentionLimiter,
+  webmentionLimiter,
+} from '../helpers/rateLimits.js';
+import { cleanWebmentionBody } from '../helpers/webmentionBody.js';
 import { isOwnSite, postSlugFromTarget } from '../helpers/webmentionPolicy.js';
 import db from '../models/db.js';
 import MicroEntry from '../models/micro/microEntry.model.js';
@@ -34,7 +38,7 @@ const ignoreReason = async (source, target) => {
   return null;
 };
 
-router.post('/', async (req, res) => {
+router.post('/', webmentionLimiter(), async (req, res) => {
   if (!req.body || !req.body['source'] || !req.body['target']) {
     res.status(400).json({
       error: 'Webmention requests should have a source and a target.',
@@ -110,15 +114,8 @@ router.post('/', async (req, res) => {
   res.sendStatus(202);
 });
 
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  limit: 10,
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
 // Manual webmention submission
-router.post('/manual', limiter, async (req, res) => {
+router.post('/manual', manualWebmentionLimiter(), async (req, res) => {
   if (!req.body || !req.body['source']) {
     res.status(400).json({
       error: 'URL is required.',
@@ -180,16 +177,8 @@ router.post('/manual', limiter, async (req, res) => {
 });
 
 // Admin routes
-const BODY_FIELDS = [
-  'author',
-  'authorUrl',
-  'type',
-  'published',
-  'content',
-  'summary',
-];
-
-// Fetch a webmention's source page and extract display details from it.
+// Fetch a webmention's source page and extract display details from it, cleaned as they would be
+// on approval so the form shows what would be published.
 // Throws if the source can't be fetched.
 const fetchAndParse = async (webmention) => {
   let html;
@@ -205,20 +194,17 @@ const fetchAndParse = async (webmention) => {
   } catch (err) {
     throw new Error(`Couldn't fetch source: ${err.message}`);
   }
-  return parseWebmentionSource({
+  const { warning, ...details } = parseWebmentionSource({
     html,
     source: webmention.source,
     target: webmention.target,
   });
+  return { ...cleanWebmentionBody(details), warning };
 };
 
 const approve = (webmention, body) => {
   webmention.body = webmention.body || {};
-  for (const key of BODY_FIELDS) {
-    if (body[key]) {
-      webmention.body[key] = body[key];
-    }
-  }
+  Object.assign(webmention.body, cleanWebmentionBody(body));
   webmention.approved = true;
   webmention.rejectedAt = undefined;
   return webmention.save();

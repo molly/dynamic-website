@@ -1,5 +1,6 @@
 import express from 'express';
 import passport from 'passport';
+import { loginLimiter } from '../helpers/rateLimits.js';
 
 const router = express.Router();
 
@@ -31,6 +32,7 @@ export function authenticated({ redirectTo } = {}) {
 
 router.post(
   '/login',
+  loginLimiter(),
   passport.authenticate('local', {
     failureRedirect: '/login?status=failed',
   }),

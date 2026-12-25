@@ -8,8 +8,6 @@ mixin siteMenuLink(link)
       i #{link.text}
     else
       | #{link.text}
-  if here
-    span.site-menu-here-note  · you’re here
 
 #site-menu.site-menu(hidden)
   each group in siteMenu

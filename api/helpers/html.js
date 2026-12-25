@@ -50,6 +50,7 @@ export function cleanHtml(html, tags = ['a', 'br']) {
     });
   $.root()
     .contents()
+    .add($('*').contents())
     .filter((_, node) => node.type === 'comment')
     .remove();
   return $.html();

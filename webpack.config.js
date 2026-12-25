@@ -1,14 +1,10 @@
 import MiniCssExtractPlugin from 'mini-css-extract-plugin';
 
 const distPath = new URL('dist', import.meta.url).pathname;
-const modulesPath = new URL('node_modules', import.meta.url).pathname;
 
 export default [
   {
     mode: 'production',
-    resolve: {
-      modules: [modulesPath],
-    },
     entry: {
       admin: './frontend/js/admin.js',
       editor: './frontend/js/editor.js',
