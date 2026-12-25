@@ -13,10 +13,13 @@ const OWN_DOMAINS = [
  * @param {URL} url
  * @returns {boolean}
  */
-export const isOwnSite = (url) =>
-  OWN_DOMAINS.some(
-    (domain) => url.hostname === domain || url.hostname.endsWith(`.${domain}`),
+export const isOwnSite = (url) => {
+  // "example.com." is the same host as "example.com"
+  const hostname = url.hostname.replace(/\.$/, '');
+  return OWN_DOMAINS.some(
+    (domain) => hostname === domain || hostname.endsWith(`.${domain}`),
   );
+};
 
 /**
  * The slug of the post a webmention target points to, or null if the target isn't a post.

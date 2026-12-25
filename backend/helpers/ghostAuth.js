@@ -34,8 +34,12 @@ export function validateGhostWebhook(req, res, next) {
       const expected = crypto
         .createHmac('sha256', config.ghostWebhookSecret)
         .update(`${body}${timestampStr}`)
-        .digest('hex');
-      if (expected === signature) {
+        .digest();
+      const received = Buffer.from(signature, 'hex');
+      if (
+        received.length === expected.length &&
+        crypto.timingSafeEqual(received, expected)
+      ) {
         next();
       } else {
         return res
@@ -49,5 +53,6 @@ export function validateGhostWebhook(req, res, next) {
     }
   } catch (error) {
     console.error(error);
+    res.status(500).send({ message: 'Could not verify Ghost webhook' });
   }
 }

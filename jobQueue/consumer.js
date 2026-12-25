@@ -8,6 +8,7 @@ import { discoverWebmentionEndpoint } from './discoverWebmentionEndpoint.js';
 import { processArchiveUrl } from './processArchiveUrl.js';
 import { processSaveWebmention } from './processSaveWebmention.js';
 import { processWebmentionDigest } from './processWebmentionDigest.js';
+import { BLOCKED_ADDRESS } from './publicAgents.js';
 import { makeExternalRequestConfig } from './requestConfig.js';
 import { sourceLinksToTarget } from './verifyWebmention.js';
 
@@ -41,6 +42,11 @@ jobQueue
     console.error('Failed to schedule webmention digest:', err);
   });
 
+// Whether a request failed in a way that trying again won't fix
+const isPermanentFailure = (err) =>
+  err.code === BLOCKED_ADDRESS ||
+  (err.response?.status >= 400 && err.response.status < 500);
+
 const processDiscoverWebMention = async ({ source, target }) => {
   try {
     const webmentionEndpoint = await discoverWebmentionEndpoint(target);
@@ -54,11 +60,9 @@ const processDiscoverWebMention = async ({ source, target }) => {
     }
     return;
   } catch (err) {
-    if (err.response) {
-      if (err.response.status >= 400 && err.response.status < 500) {
-        // Don't retry
-        throw new UnrecoverableError(err);
-      }
+    if (isPermanentFailure(err)) {
+      // Don't retry
+      throw new UnrecoverableError(err);
     }
     // Retry on timeout/etc
     throw err;
@@ -80,11 +84,9 @@ async function processSendWebmention({ source, target, webmentionEndpoint }) {
     );
     return;
   } catch (err) {
-    if (err.response) {
-      if (err.response.status >= 400 && err.response.status < 500) {
-        // Don't retry
-        throw new UnrecoverableError(err);
-      }
+    if (isPermanentFailure(err)) {
+      // Don't retry
+      throw new UnrecoverableError(err);
     }
     // Retry on timeout/etc
     throw err;
@@ -117,11 +119,9 @@ async function processReceiveWebmention({ source, target }) {
       );
     }
   } catch (err) {
-    if (err.response) {
-      if (err.response.status >= 400 && err.response.status < 500) {
-        // Don't retry
-        throw new UnrecoverableError(err);
-      }
+    if (isPermanentFailure(err)) {
+      // Don't retry
+      throw new UnrecoverableError(err);
     }
     // Retry on timeout/etc
     throw err;

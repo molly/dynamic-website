@@ -10,6 +10,7 @@ describe('isOwnSite', () => {
     'https://influence.citationneeded.news/x',
     'https://www.mollywhite.net/micro/entry/abc',
     'https://www.web3isgoinggreat.com/?id=1',
+    'https://www.mollywhite.net./feed',
   ])('%s is mine', (url) => {
     expect(isOwnSite(new URL(url))).toBe(true);
   });
